@@ -22,6 +22,7 @@ static func attack_error(actor: Dictionary, target: Dictionary, action: Dictiona
 		return "請選擇敵方角色。"
 	if int(actor.get("hp",0)) <= 0 or int(target.get("hp",0)) <= 0:
 		return "角色已被擊倒。"
+	if actor.get("layer","")!=target.get("layer",""):return "目標位於另一張地圖。"
 	if actor.get("faction") == target.get("faction"):
 		return "不能攻擊友軍。"
 	if actor.get("acted",false):
@@ -50,7 +51,7 @@ static func forecast(actor: Dictionary, target: Dictionary, action: Dictionary) 
 	var hit = clampi(offense.accuracy+int(action.get("accuracy",0))-defense.evasion,rules.hit_min,rules.hit_max)
 	var critical = clampi(offense.critical+int(action.get("critical",0)),rules.crit_min,rules.crit_max)
 	var normal = damage_for(actor,target,action)
-	return {"hit":hit,"critical":critical,"normal_damage":normal,"critical_damage":maxi(1,roundi(normal*rules.crit_multiplier))}
+	return {"accuracy":offense.accuracy,"action_accuracy":int(action.get("accuracy",0)),"evasion":defense.evasion,"hit_min":rules.hit_min,"hit_max":rules.hit_max,"hit":hit,"critical":critical,"normal_damage":normal,"critical_damage":maxi(1,roundi(normal*rules.crit_multiplier))}
 
 static func roll_damage(actor: Dictionary, target: Dictionary, action: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var odds = forecast(actor,target,action)
@@ -221,6 +222,26 @@ static func threat_cells(map: Dictionary, actor: Dictionary, units: Array, actio
 			if Hex.contains(map,target):
 				result[Hex.key(target)] = true
 	return result
+
+# Predict independent ordinary attacks after the selected unit occupies its destination.
+static func landing_threats(map: Dictionary, units: Array, mover: Dictionary, destination: Vector3i) -> Array[String]:
+	var threats: Array[String] = []
+	var local_units = units.filter(func(u): return u.get("layer","")==mover.get("layer",""))
+	var blocked = occupied(local_units, mover.id)
+	blocked[Hex.key(destination)] = true
+	for enemy in local_units:
+		if enemy.faction!="ENEMY" or enemy.hp<=0:
+			continue
+		var action = preload("res://core/catalog.gd").action(enemy)
+		if enemy.mp<action.mp_cost or Hex.distance(enemy.cell,destination)>enemy.movement+action.range_max:
+			continue
+		var positions = Hex.search(map,enemy.cell,enemy.movement,blocked)
+		for origin in positions.costs:
+			var distance = Hex.distance(Hex.cell(origin),destination)
+			if distance>=action.range_min and distance<=action.range_max:
+				threats.append("%s（射程 %d–%d 格）" % [enemy.name,action.range_min,action.range_max])
+				break
+	return threats
 
 static func damage_for(actor: Dictionary, target: Dictionary, action: Dictionary) -> int:
 	var magic = action.get("damage_type","physical")=="magic"

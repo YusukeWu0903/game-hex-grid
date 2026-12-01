@@ -158,6 +158,7 @@ func _ready() -> void:
 func text(parent, value: String, font_size: int = 17) -> Label:
 	var label = Label.new()
 	label.text = value
+	if font_size>=20:label.theme_type_variation="SectionHeading"
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size",font_size)
 	parent.add_child(label)

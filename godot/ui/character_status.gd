@@ -6,89 +6,128 @@ const Art = preload("res://ui/equipment_art.gd")
 const Page = preload("res://ui/equipment_page.gd")
 
 static func open_preparation(hub) -> void:
-	var body = Page.page(hub,"status")
-	var roster = HFlowContainer.new()
-	body.add_child(roster)
-	for row in Catalog.roster():
-		var actor_id = row.id
-		var tab = Page.button(roster,row.name,func():
-			hub.app.party_selected=actor_id
-			open_preparation(hub),actor_id==hub.app.party_selected)
-		tab.icon=Art.character_art(actor_id,true)
-		tab.expand_icon=true
-		tab.custom_minimum_size=Vector2(104,44)
-	var party=hub.app.party
-	var id=hub.app.party_selected
-	render(body,Prep.unit(party,id,party.loadouts.get(id,{})),party.progression,false)
-	Page.button(body,"調整裝備",func():Page.show(hub))
+	var layout = Page.actor_canvas(hub,"status",func():open_preparation(hub))
+	var party = hub.app.party
+	var id = hub.app.party_selected
+	var unit = Prep.unit(party,id,party.loadouts.get(id,{}))
+	var stage: Control = layout.stage
+	var plaque=Panel.new()
+	plaque.position=Vector2(17,447)
+	plaque.size=Vector2(148,118)
+	plaque.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	plaque.add_theme_stylebox_override("panel",preload("res://ui/game_chrome.gd").surface(Color("38322ad8"),Color("968466")))
+	stage.add_child(plaque)
+	var name_label = Page.placed_text(stage,unit.name,Rect2(30,450,220,40),30)
+	Page.light_text(name_label)
+	Page.light_text(Page.placed_text(stage,"%s · Lv.%d" % [Catalog.data().jobs[unit.job].name,unit.level],Rect2(30,493,240,28),20))
+	var gear = []
+	for slot in Page.Slots:
+		var item=unit.equipment.get(slot,"")
+		if item!="":gear.append(Catalog.item_name(item))
+	Page.light_text(Page.placed_text(stage,"、".join(gear),Rect2(30,522,420,36),18))
+	var sheet=layout.canvas
+	dashboard(sheet,unit,party.progression)
+	var equip=Page.button(sheet,"調整裝備",func():Page.show(hub))
+	equip.position=Vector2(1085,665)
+	Page.skin_action(equip)
 
-static func entry(parent, value: String, points: int=19) -> Label:
+static func dashboard(sheet,unit:Dictionary,experience:Dictionary):
+	ink(sheet,"角色狀態",704,148,510,37,32)
+	var level=int(unit.level)
+	var earned=int(experience.get(unit.id,0))-Growth.threshold(level)
+	var goal=Growth.threshold(level+1)-Growth.threshold(level) if level<Growth.CAP else 0
+	resource_row(sheet,"生命 HP",unit.hp,unit.max_hp,200,"78835c")
+	resource_row(sheet,"魔力 MP",unit.mp,unit.max_mp,242,"5d7887")
+	if unit.faction=="PLAYER":resource_row(sheet,"經驗 EXP",earned,goal,284,"ad8d55")
+	else:ink(sheet,"敵方單位",704,284,480,32,22)
+	var rates=Catalog.combat_rates(unit)
+	for rect in [Rect2(698,343,252,29),Rect2(980,343,258,29),Rect2(698,527,540,29)]:
+		tint(sheet,rect,Color("6b553419"))
+	for row_y in [412,446,480]:
+		for col_x in [704,986]:tint(sheet,Rect2(col_x,row_y,239,1),Color("5349394d"))
+	for row_y in [588,620,652]:tint(sheet,Rect2(704,row_y,532,1),Color("5349394d"))
+	ink(sheet,"戰鬥能力",704,342,235,32,23)
+	ink(sheet,"戰鬥機率",986,342,240,32,23)
+	var left=[["物攻加成","%+d" % unit.attack_bonus],["魔攻加成","%+d" % unit.magic_bonus],["物理防禦",unit.defense],["魔法防禦",unit.resistance]]
+	var right=[["基礎命中","%d%%" % rates.accuracy],["閃避","%d%%" % rates.evasion],["暴擊","%d%%" % rates.critical],["移動","%d 格" % unit.movement]]
+	for i in left.size():
+		stat(sheet,left[i],704,381+i*34)
+		stat(sheet,right[i],986,381+i*34)
+	ink(sheet,"招式",704,525,460,30,24)
+	var xs=[704,863,993,1130]
+	for i in 4:ink(sheet,["名稱","威力","射程","消耗"][i],xs[i],562,125,25,18)
+	for i in 2:
+		var action=Catalog.action(unit,i==1)
+		var reach=str(action.range_min) if action.range_min==action.range_max else "%d–%d" % [action.range_min,action.range_max]
+		var fields=[action.name,"雙防 +%d" % action.guard if action.get("effect")=="guard" else str(action.damage),reach+" 格","%d MP" % action.mp_cost]
+		for j in 4:ink(sheet,fields[j],xs[j],591+i*32,135,30,19)
+
+static func tint(parent,rect:Rect2,color:Color):
+	var strip=ColorRect.new()
+	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	strip.position=rect.position
+	strip.size=rect.size
+	strip.color=color
+	parent.add_child(strip)
+
+static var bold_font: FontVariation
+static func ink(parent,value:String,x:int,y:int,w:int,h:int,points:int) -> Label:
+	if bold_font==null:
+		bold_font=FontVariation.new()
+		bold_font.base_font=preload("res://assets/fonts/NotoSansTC.ttf")
+		bold_font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700}
 	var label=Page.text(parent,value,points)
-	label.add_theme_color_override("font_color",Color("#302a24"))
-	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.position=Vector2(x,y)
+	label.size=Vector2(w,h)
+	label.add_theme_font_override("font",bold_font)
+	label.add_theme_color_override("font_color",Color("302b25"))
 	return label
 
-static func meter(parent, title: String, current: int, maximum: int, color: Color) -> void:
-	var row=HBoxContainer.new()
-	parent.add_child(row)
-	var caption=entry(row,"%s  %d／%d" % [title,current,maximum],17)
-	caption.custom_minimum_size.x=155
-	var bar=ProgressBar.new()
-	bar.show_percentage=false
-	bar.max_value=maxi(maximum,1)
-	bar.value=current
-	bar.custom_minimum_size=Vector2(140,9)
-	bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	for state in ["background","fill"]:
-		var style=StyleBoxFlat.new()
-		style.bg_color=color if state=="fill" else Color("#574f42")
-		bar.add_theme_stylebox_override(state,style)
-	row.add_child(bar)
+static func stat(parent,pair:Array,x:int,y:int):
+	ink(parent,str(pair[0]),x,y,150,30,20)
+	var number=ink(parent,str(pair[1]),x+145,y,94,30,20)
+	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
-static func render(body, unit: Dictionary, experience: Dictionary, in_battle: bool) -> void:
-	var columns=HBoxContainer.new()
-	columns.add_theme_constant_override("separation",28)
-	body.add_child(columns)
-	var portrait=TextureRect.new()
-	portrait.texture=Art.character_art(unit.id) if unit.faction=="PLAYER" else load("res://assets/portraits/%s.png" % Catalog.data().jobs[unit.job].enemy_portrait)
-	portrait.custom_minimum_size=Vector2(210,300)
-	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	columns.add_child(portrait)
-	var details=VBoxContainer.new()
-	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	columns.add_child(details)
-	entry(details,"%s　%s　Lv.%d" % [unit.name,Catalog.data().jobs[unit.job].name,unit.get("level",1)],28)
-	if unit.faction=="PLAYER" and int(unit.get("level",1))<Growth.CAP:
-		var level=int(unit.get("level",1))
-		var exp_value=int(experience.get(unit.id,0))
-		meter(details,"EXP",exp_value-Growth.threshold(level),Growth.threshold(level+1)-Growth.threshold(level),Color("#ab8750"))
-	meter(details,"HP",unit.hp,unit.max_hp,Color("#697650"))
-	meter(details,"MP",unit.mp,unit.max_mp,Color("#536d80"))
+static func resource_row(parent,title:String,current:int,maximum:int,y:int,color:String):
+	ink(parent,title,704,y,132,32,22)
+	var track=ColorRect.new()
+	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	track.color=Color("625b4c")
+	track.position=Vector2(850,y+11)
+	track.size=Vector2(238,12)
+	parent.add_child(track)
+	var fill=ColorRect.new()
+	fill.color=Color(color)
+	fill.position=Vector2(1,1)
+	fill.size=Vector2(236*clampf(float(current)/maxi(maximum,1),0,1),10)
+	track.add_child(fill)
+	var value=ink(parent,"%d / %d" % [current,maximum] if maximum>0 else "MAX",1092,y,140,32,21)
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+static func render(body,unit:Dictionary,experience:Dictionary,in_battle:bool):
+	var frame=Control.new()
+	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(frame)
+	var sheet=Control.new()
+	sheet.size=Vector2(1280,720)
+	frame.add_child(sheet)
+	var texture=Art.character_art(unit.id) if unit.faction=="PLAYER" else load("res://assets/portraits/%s.png" % Catalog.data().jobs[unit.job].enemy_portrait)
+	Art.image(sheet,texture,Rect2(85,138,570,582))
+	ink(sheet,unit.name,30,530,280,44,32)
+	ink(sheet,"%s · Lv.%d" % [Catalog.data().jobs[unit.job].name,unit.level],30,580,280,32,22)
 	if in_battle:
-		entry(details,("行動結束" if unit.acted else ("已移動" if unit.moved else "尚未行動"))+("　盾牆 +%d" % unit.guard if unit.guard>0 else ""))
-	Page.line(details)
-	var rates=Catalog.combat_rates(unit)
-	entry(details,"命中 %d%%　閃避 %d%%　暴擊 %d%%" % [rates.accuracy,rates.evasion,rates.critical],22)
-	entry(details,"移動 %d　物攻加成 %+d　魔攻加成 %+d　物防 %d　魔防 %d" % [unit.movement,unit.attack_bonus,unit.magic_bonus,unit.defense,unit.resistance])
-	for use_skill in [false,true]:
-		var move=Catalog.action(unit,use_skill)
-		if move.get("effect","")=="guard":entry(details,"%s　雙防 +%d　消耗 %d MP" % [move.name,move.guard,move.mp_cost])
-		else:entry(details,"%s　%s威力 %d　射程 %d–%d　消耗 %d MP" % [move.name,"魔法" if move.damage_type=="magic" else "物理",move.damage,move.range_min,move.range_max,move.mp_cost])
-	Page.line(details)
-	var gear_row=HFlowContainer.new()
-	details.add_child(gear_row)
+		var state="行動結束" if unit.acted else ("已移動" if unit.moved else "尚未行動")
+		ink(sheet,state,30,621,280,32,21)
+		if unit.guard>0:ink(sheet,"盾牆 +%d" % unit.guard,30,660,280,32,20)
+	var loadout=[]
 	for slot in Page.Slots:
-		var item=unit.get("equipment",{}).get(slot,"")
-		var card=VBoxContainer.new()
-		card.custom_minimum_size.x=104
-		gear_row.add_child(card)
-		var icon=TextureRect.new()
-		icon.custom_minimum_size=Vector2(62,62)
-		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture=Art.texture(item if item!="" else "base")
-		card.add_child(icon)
-		var label=entry(card,Page.Slots[slot]+" · "+(Catalog.item_name(item) if item!="" else "空"),16)
-		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if item!="":icon.tooltip_text=Prep.description(item)
+		var id=unit.get("equipment",{}).get(slot,"")
+		if id!="":loadout.append(Catalog.item_name(id))
+	ink(sheet,"、".join(loadout),704,670,500,32,20)
+	dashboard(sheet,unit,experience)
+	var fit=func():
+		var zoom=minf(frame.size.x/1280.0,frame.size.y/600.0)
+		sheet.scale=Vector2.ONE*zoom
+		sheet.position=Vector2((frame.size.x-1280*zoom)/2,-120*zoom)
+	frame.resized.connect(fit)
+	fit.call_deferred()

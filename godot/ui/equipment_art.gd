@@ -41,5 +41,21 @@ static func tile(parent, id: String, title: String, callback: Callable, selected
  image(b,texture("base"),icon_rect)
  if not id.is_empty():
   image(b,texture(id),icon_rect)
+  var potion=preload("res://core/catalog.gd").data().items.get(id,{})
+  if not potion.is_empty():
+   var parts=PackedStringArray()
+   for key in ["hp","mp"]:
+    if potion[key]>0:parts.append("+%d %s" % [potion[key],key.to_upper()])
+   var effect=Label.new()
+   effect.text=" · ".join(parts)
+   effect.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+   effect.position=Vector2(0,icon_rect.end.y-30)
+   effect.size=Vector2(dimensions.x,26)
+   effect.add_theme_font_size_override("font_size",17)
+   effect.add_theme_color_override("font_color",Color.WHITE)
+   effect.add_theme_color_override("font_outline_color",Color("2d2720"))
+   effect.add_theme_constant_override("outline_size",5)
+   effect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   b.add_child(effect)
  var label=Label.new();label.text=title;label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.position=Vector2(0,dimensions.y-27);label.size=Vector2(dimensions.x,27);label.add_theme_font_size_override("font_size",18);label.add_theme_color_override("font_color",Color("393631"));label.add_theme_color_override("font_outline_color",Color("ded5c2"));label.add_theme_constant_override("outline_size",2);label.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.add_child(label)
  return b

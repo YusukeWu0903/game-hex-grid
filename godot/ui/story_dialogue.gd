@@ -1,5 +1,6 @@
 extends Control
 signal finished
+signal music_cue(cue: String)
 const Story = preload("res://core/story_dialogue.gd")
 const Catalog = preload("res://core/catalog.gd")
 var lines: Array = []
@@ -226,6 +227,8 @@ func play(queue: Array, story_state: Dictionary, background: Texture2D = null) -
 func show_line() -> void:
 	stop_transition()
 	var line = lines[index]
+	var section=Catalog.data().dialogue_sections.get(line.get("section",""),{})
+	music_cue.emit(str(section.get("music","")))
 	var was_narration = narration
 	var prior_texture = actors[str(line.side)].texture if actors.has(str(line.side)) else null
 	narration = str(line.speaker).is_empty() and str(line.portrait).is_empty()

@@ -1,7 +1,7 @@
 class_name GamePreferences
 extends RefCounted
 const Saves = preload("res://core/battle_save.gd")
-const DEFAULTS = {"sound":true,"reduced_motion":false,"cinematics":true,"volume":100}
+const DEFAULTS = {"sound":true,"reduced_motion":false,"cinematics":true,"volume":100,"music_volume":100,"sfx_volume":100}
 var values = DEFAULTS.duplicate()
 var path: String
 var error = ""
@@ -27,8 +27,8 @@ func _init(file_path: String) -> void:
 	for key in ["sound","reduced_motion","cinematics"]:
 		if data.get(key) is bool:
 			values[key] = data[key]
-	if Saves.integer(data.get("volume"),0,100):
-		values.volume = int(data.volume)
+	for key in ["volume","music_volume","sfx_volume"]:
+		if Saves.integer(data.get(key),0,100):values[key]=int(data[key])
 func save() -> String:
 	var payload = values.duplicate()
 	payload.version = 1

@@ -36,6 +36,24 @@ func settle_layout() -> void:
 	await process_frame
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
+func click_cell(cell: Vector3i) -> void:
+	app.board.focus_cell(cell)
+	for i in 120:
+		await process_frame
+		if app.board.pan_offset.distance_to(app.board.camera_target)<0.5:break
+	var center=app.board.global_position+app.board.position_of(cell)
+	var radius=app.board.hex_size()*0.66
+	for offset in [Vector2.ZERO,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+		var point=center+offset*radius
+		var blocked=false
+		if app.radial_actions.visible:
+			for button in app.radial_actions.buttons.values():
+				if button.get_global_rect().has_point(point):blocked=true
+		if not blocked:
+			await click(point)
+			return
+	check(false,"destination has a clickable point")
+
 func click_action(action: String) -> void:
 	await settle_layout()
 	await click(app.radial_actions.buttons[action].get_global_rect().get_center())
@@ -81,6 +99,7 @@ func run() -> void:
 	for map_id in ["map_tutorial","map_custom"]:
 		app.level=app.store.default_level(map_id)
 		app.begin_deployment(app.level)
+		app.battle.rng.seed=1833
 		app.battle.auto_deploy()
 		app.phase_banners_enabled=false;app.start_battle()
 		app.reduced_motion=map_id=="map_custom"
@@ -95,20 +114,22 @@ func run() -> void:
 			var unit=available[0]
 			var use_skill=unit.mp>=Catalog.action(unit,true).mp_cost
 			var plan=Rules.plan_ai(app.battle.map,unit,app.battle.units,Catalog.action(unit,use_skill))
-			await click(app.board.global_position+app.board.position_of(unit.cell))
+			await click_cell(unit.cell)
 			check(app.selection==unit.id and app.radial_actions.visible,"real unit click opens ring")
 			if not plan.path.is_empty():
-				await click_action("MOVE")
-				await click(app.board.global_position+app.board.position_of(plan.path[-1]))
+				await click_cell(plan.path[-1])
 				if not await wait_idle(): break
 				check(unit.cell==plan.path[-1] and unit.moved,"actual movement input commits planned cell")
 			if not plan.target_id.is_empty():
 				var target=app.battle.get_unit(plan.target_id)
 				await click_action("SKILL" if use_skill else "ATTACK")
-				await click(app.board.global_position+app.board.position_of(target.cell))
+				await click_cell(target.cell)
 				check(app.busy and app.cinematic.active,"actual target input opens cinematic")
 			else:
 				await click_action("WAIT")
+				if app.confirm_dialog.visible:
+					app.confirm_dialog.hide()
+					app.confirm_dialog.confirmed.emit()
 			commands+=1
 			if not await wait_idle(): break
 			print("UI_PLAYTHROUGH: %s turn=%d commands=%d mode=%s" % [map_id,app.battle.turn,commands,app.mode])

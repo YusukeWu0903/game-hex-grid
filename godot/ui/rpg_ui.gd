@@ -30,7 +30,7 @@ static func sync_targets(app) -> void:
 	if app.mode!="BATTLE" or not app.battle.can_control(app.selection): return
 	var actor = app.selected_unit()
 	if app.action_mode=="ITEM":
-		for unit in app.battle.units:
+		for unit in app.board.units:
 			if unit.faction=="PLAYER" and Hex.distance(actor.cell,unit.cell)<=1: app.board.target_cells[Hex.key(unit.cell)]=true
 
 static func result_controls(app) -> void:

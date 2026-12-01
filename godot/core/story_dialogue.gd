@@ -22,7 +22,7 @@ static func collect(battle) -> Array:
 				if battle.phase != "PLAYER": continue
 				var center = Vector3i(int(event.q),int(event.r),-int(event.q)-int(event.r))
 				for unit in battle.units:
-					if unit.faction != "PLAYER" or (event.actor != "" and unit.id != event.actor): continue
+					if unit.get("layer","")!="" or unit.faction != "PLAYER" or (event.actor != "" and unit.id != event.actor): continue
 					var delta: Vector3i = unit.cell-center
 					if maxi(abs(delta.x),maxi(abs(delta.y),abs(delta.z))) <= int(event.radius): matches = true
 		if matches:

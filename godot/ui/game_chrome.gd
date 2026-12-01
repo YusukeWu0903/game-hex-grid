@@ -13,6 +13,12 @@ static func apply(root: Control, light: bool = true) -> void:
  var t=root.get_theme().duplicate() if root.get_theme()!=null else Theme.new()
  var font=FontVariation.new();font.base_font=load("res://assets/fonts/NotoSansTC.ttf")
  font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):500.0}
+ var emphasis=FontVariation.new()
+ emphasis.base_font=font.base_font
+ emphasis.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700.0}
+ t.set_font("font","Button",emphasis)
+ t.set_type_variation("SectionHeading","Label")
+ t.set_font("font","SectionHeading",emphasis)
  t.default_font=font;t.default_font_size=18
  var ink=Color("393631") if light else Color("e4dece")
  var muted=Color("827b6c") if light else Color("969184")
@@ -40,7 +46,7 @@ static func apply(root: Control, light: bool = true) -> void:
  t.set_stylebox("panel","PopupMenu",surface(Color("e0d7c2") if light else Color("302d27"),Color("82755e")))
  t.set_stylebox("hover","PopupMenu",surface(selection))
  t.set_color("default_color","RichTextLabel",ink)
- t.set_font("normal_font","RichTextLabel",font);t.set_font("bold_font","RichTextLabel",font)
+ t.set_font("normal_font","RichTextLabel",font);t.set_font("bold_font","RichTextLabel",emphasis)
  t.set_stylebox("panel","AcceptDialog",hud_surface())
  var window_border=hud_surface();window_border.expand_margin_top=28
  t.set_stylebox("embedded_border","Window",window_border);t.set_color("title_color","Window",Color("e4dece"))

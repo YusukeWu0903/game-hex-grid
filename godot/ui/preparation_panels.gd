@@ -6,7 +6,7 @@ const Chrome=preload("res://ui/game_chrome.gd")
 const Progression=preload("res://core/progression.gd")
 const Slots={"weapon":"武器","armor":"防具","accessory":"飾品"}
 static func text(parent, value: String, font_size: int = 18) -> Label:
- var label=Label.new();label.text=value;label.add_theme_font_size_override("font_size",font_size);parent.add_child(label);return label
+ var label=Label.new();label.text=value;label.theme_type_variation="SectionHeading" if font_size>=22 else "Label";label.add_theme_font_size_override("font_size",font_size);parent.add_child(label);return label
 static func button(parent, title: String, callback: Callable, app, disabled: bool = false) -> Button:
  var b=Button.new();b.text=title;b.custom_minimum_size.y=42;b.disabled=disabled;b.pressed.connect(callback);parent.add_child(b);Chrome.bind(b,app);return b
 static func party(hub, candidate: Variant = null, message: String = ""):

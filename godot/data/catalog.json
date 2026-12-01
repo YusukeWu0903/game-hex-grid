@@ -909,6 +909,7 @@
     "border_start": [
       {
         "id": "border_001",
+        "section": "border_start",
         "order": 1,
         "speaker": "",
         "portrait": "",
@@ -917,6 +918,7 @@
       },
       {
         "id": "border_002",
+        "section": "border_start",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -925,6 +927,7 @@
       },
       {
         "id": "border_003",
+        "section": "border_start",
         "order": 3,
         "speaker": "琳恩",
         "portrait": "player_archer_01",
@@ -933,6 +936,7 @@
       },
       {
         "id": "border_004",
+        "section": "border_start",
         "order": 4,
         "speaker": "帝國騎士",
         "portrait": "knight_enemy",
@@ -943,6 +947,7 @@
     "border_turn": [
       {
         "id": "border_005",
+        "section": "border_turn",
         "order": 1,
         "speaker": "米菈",
         "portrait": "player_mage_01",
@@ -953,6 +958,7 @@
     "border_area": [
       {
         "id": "border_006",
+        "section": "border_area",
         "order": 1,
         "speaker": "雷昂",
         "portrait": "player_knight_01",
@@ -963,6 +969,7 @@
     "border_win": [
       {
         "id": "border_007",
+        "section": "border_win",
         "order": 1,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -973,6 +980,7 @@
     "border_loss": [
       {
         "id": "border_008",
+        "section": "border_loss",
         "order": 1,
         "speaker": "",
         "portrait": "",
@@ -983,6 +991,7 @@
     "chapter_intro": [
       {
         "id": "chapter_i01",
+        "section": "chapter_intro",
         "order": 1,
         "speaker": "",
         "portrait": "",
@@ -991,6 +1000,7 @@
       },
       {
         "id": "chapter_i02",
+        "section": "chapter_intro",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -999,6 +1009,7 @@
       },
       {
         "id": "chapter_i03",
+        "section": "chapter_intro",
         "order": 3,
         "speaker": "琳恩",
         "portrait": "player_archer_01",
@@ -1009,6 +1020,7 @@
     "chapter_chest": [
       {
         "id": "chapter_c01",
+        "section": "chapter_chest",
         "order": 1,
         "speaker": "",
         "portrait": "",
@@ -1017,6 +1029,7 @@
       },
       {
         "id": "chapter_c02",
+        "section": "chapter_chest",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1027,6 +1040,7 @@
     "chapter_outro": [
       {
         "id": "chapter_o01",
+        "section": "chapter_outro",
         "order": 1,
         "speaker": "",
         "portrait": "",
@@ -1035,6 +1049,7 @@
       },
       {
         "id": "chapter_o02",
+        "section": "chapter_outro",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1043,6 +1058,7 @@
       },
       {
         "id": "chapter_o03",
+        "section": "chapter_outro",
         "order": 3,
         "speaker": "琳恩",
         "portrait": "player_archer_01",
@@ -1053,6 +1069,7 @@
     "common_defeat": [
       {
         "id": "common_d01",
+        "section": "common_defeat",
         "order": 1,
         "speaker": "",
         "portrait": "",
@@ -1061,6 +1078,7 @@
       },
       {
         "id": "common_d02",
+        "section": "common_defeat",
         "order": 2,
         "speaker": "",
         "portrait": "",
@@ -1071,6 +1089,7 @@
     "campaign_rally_intro": [
       {
         "id": "campaign_rally_intro_1",
+        "section": "campaign_rally_intro",
         "order": 1,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1079,6 +1098,7 @@
       },
       {
         "id": "campaign_rally_intro_2",
+        "section": "campaign_rally_intro",
         "order": 2,
         "speaker": "琳恩",
         "portrait": "player_archer_01",
@@ -1089,6 +1109,7 @@
     "campaign_rally_outro": [
       {
         "id": "campaign_rally_outro_1",
+        "section": "campaign_rally_outro",
         "order": 1,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1099,6 +1120,7 @@
     "campaign_retreat_intro": [
       {
         "id": "campaign_retreat_intro_1",
+        "section": "campaign_retreat_intro",
         "order": 1,
         "speaker": "米菈",
         "portrait": "player_mage_01",
@@ -1107,6 +1129,7 @@
       },
       {
         "id": "campaign_retreat_intro_2",
+        "section": "campaign_retreat_intro",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1117,6 +1140,7 @@
     "campaign_retreat_outro": [
       {
         "id": "campaign_retreat_outro_1",
+        "section": "campaign_retreat_outro",
         "order": 1,
         "speaker": "米菈",
         "portrait": "player_mage_01",
@@ -1125,6 +1149,7 @@
       },
       {
         "id": "campaign_retreat_outro_2",
+        "section": "campaign_retreat_outro",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1135,6 +1160,7 @@
     "intel_watch_talk": [
       {
         "id": "intel_watch_talk_1",
+        "section": "intel_watch_talk",
         "order": 1,
         "speaker": "邊境斥候",
         "portrait": "",
@@ -1143,6 +1169,7 @@
       },
       {
         "id": "intel_watch_talk_2",
+        "section": "intel_watch_talk",
         "order": 2,
         "speaker": "邊境斥候",
         "portrait": "",
@@ -1153,6 +1180,7 @@
     "intel_ruins_talk": [
       {
         "id": "intel_ruins_talk_1",
+        "section": "intel_ruins_talk",
         "order": 1,
         "speaker": "酒館老闆",
         "portrait": "",
@@ -1161,6 +1189,7 @@
       },
       {
         "id": "intel_ruins_talk_2",
+        "section": "intel_ruins_talk",
         "order": 2,
         "speaker": "酒館老闆",
         "portrait": "",
@@ -1171,6 +1200,7 @@
     "intel_exit_talk": [
       {
         "id": "intel_exit_talk_1",
+        "section": "intel_exit_talk",
         "order": 1,
         "speaker": "往來旅人",
         "portrait": "",
@@ -1179,6 +1209,7 @@
       },
       {
         "id": "intel_exit_talk_2",
+        "section": "intel_exit_talk",
         "order": 2,
         "speaker": "往來旅人",
         "portrait": "",
@@ -1189,6 +1220,7 @@
     "lynn_intro": [
       {
         "id": "lynn_intro_1",
+        "section": "lynn_intro",
         "order": 1,
         "speaker": "琳恩",
         "portrait": "player_archer_01",
@@ -1197,6 +1229,7 @@
       },
       {
         "id": "lynn_intro_2",
+        "section": "lynn_intro",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1207,6 +1240,7 @@
     "lynn_outro": [
       {
         "id": "lynn_outro_1",
+        "section": "lynn_outro",
         "order": 1,
         "speaker": "琳恩",
         "portrait": "player_archer_01",
@@ -1215,6 +1249,7 @@
       },
       {
         "id": "lynn_outro_2",
+        "section": "lynn_outro",
         "order": 2,
         "speaker": "艾爾",
         "portrait": "player_swordsman_01",
@@ -1226,75 +1261,93 @@
   "dialogue_sections": {
     "border_start": {
       "name": "舊演示：開戰",
-      "description": "保留原演示關卡與舊台詞 ID"
+      "description": "保留原演示關卡與舊台詞 ID",
+      "music": ""
     },
     "border_turn": {
       "name": "舊演示：第二回合",
-      "description": "回合提醒"
+      "description": "回合提醒",
+      "music": ""
     },
     "border_area": {
       "name": "舊演示：抵達中央",
-      "description": "區域提醒"
+      "description": "區域提醒",
+      "music": ""
     },
     "border_win": {
       "name": "舊演示：勝利",
-      "description": "結算前對話"
+      "description": "結算前對話",
+      "music": ""
     },
     "border_loss": {
       "name": "舊演示：失敗",
-      "description": "保留舊演示失敗段落"
+      "description": "保留舊演示失敗段落",
+      "music": "silent"
     },
     "chapter_intro": {
       "name": "邊境尋寶：開場",
-      "description": "進入關卡後、選兵部署前"
+      "description": "進入關卡後、選兵部署前",
+      "music": ""
     },
     "chapter_chest": {
       "name": "邊境尋寶：開啟中央寶箱",
-      "description": "取得寶物後；結算前仍可回溯"
+      "description": "取得寶物後；結算前仍可回溯",
+      "music": ""
     },
     "chapter_outro": {
       "name": "邊境尋寶：結尾",
-      "description": "確認結算後播放，完成即退出關卡"
+      "description": "確認結算後播放，完成即退出關卡",
+      "music": "journey"
     },
     "common_defeat": {
       "name": "通用：戰鬥失敗",
-      "description": "可由不同關卡事件共用，播放後顯示失敗選單"
+      "description": "可由不同關卡事件共用，播放後顯示失敗選單",
+      "music": "silent"
     },
     "campaign_rally_intro": {
       "name": "集結：開場",
-      "description": "第一章戰役區段"
+      "description": "第一章戰役區段",
+      "music": ""
     },
     "campaign_rally_outro": {
       "name": "集結：結尾",
-      "description": "第一章戰役區段"
+      "description": "第一章戰役區段",
+      "music": "journey"
     },
     "campaign_retreat_intro": {
       "name": "撤離：開場",
-      "description": "第一章戰役區段"
+      "description": "第一章戰役區段",
+      "music": ""
     },
     "campaign_retreat_outro": {
       "name": "撤離：結尾",
-      "description": "第一章戰役區段"
+      "description": "第一章戰役區段",
+      "music": "journey"
     },
     "intel_watch_talk": {
       "name": "哨站的守軍",
-      "description": "城鎮酒館情報；與戰鬥解鎖分離"
+      "description": "城鎮酒館情報；與戰鬥解鎖分離",
+      "music": ""
     },
     "intel_ruins_talk": {
       "name": "森林中的古代遺跡",
-      "description": "城鎮酒館情報；與戰鬥解鎖分離"
+      "description": "城鎮酒館情報；與戰鬥解鎖分離",
+      "music": ""
     },
     "intel_exit_talk": {
       "name": "撤離橋梁的消息",
-      "description": "城鎮酒館情報；與戰鬥解鎖分離"
+      "description": "城鎮酒館情報；與戰鬥解鎖分離",
+      "music": ""
     },
     "lynn_intro": {
       "name": "河岸的急信",
-      "description": "河谷送信"
+      "description": "河谷送信",
+      "music": ""
     },
     "lynn_outro": {
       "name": "東岸回音",
-      "description": "河谷送信"
+      "description": "河谷送信",
+      "music": "journey"
     }
   },
   "chapter_rules": {
@@ -1558,6 +1611,101 @@
       "name": "撤離橋梁的消息",
       "section": "intel_exit_talk",
       "mission": "campaign_retreat"
+    }
+  },
+  "audio": {
+    "journey": {
+      "kind": "music",
+      "path": "res://assets/audio/music/journey.ogg",
+      "gain_db": -9
+    },
+    "muster": {
+      "kind": "music",
+      "path": "res://assets/audio/music/muster.ogg",
+      "gain_db": -9
+    },
+    "battle": {
+      "kind": "music",
+      "path": "res://assets/audio/music/battle.ogg",
+      "gain_db": -9
+    },
+    "click": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/click.wav",
+      "gain_db": -4
+    },
+    "back": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/back.wav",
+      "gain_db": -4
+    },
+    "move": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/move.wav",
+      "gain_db": -4
+    },
+    "blade": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/blade.wav",
+      "gain_db": -4
+    },
+    "bow": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/bow.wav",
+      "gain_db": -4
+    },
+    "spell": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/spell.wav",
+      "gain_db": -4
+    },
+    "hit": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/hit.wav",
+      "gain_db": -4
+    },
+    "obtain": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/obtain.wav",
+      "gain_db": -4
+    },
+    "victory": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/victory.wav",
+      "gain_db": -4
+    },
+    "defeat": {
+      "kind": "sfx",
+      "path": "res://assets/audio/sfx/defeat.wav",
+      "gain_db": -4
+    }
+  },
+  "map_links": {
+    "campaign_lynn": {
+      "map_lynn_valley": {
+        "-11,11,0": {
+          "name": "西側洞口",
+          "map": "map_lynn_cave",
+          "cell": "-4,3,1"
+        },
+        "6,-11,5": {
+          "name": "東側洞口",
+          "map": "map_lynn_cave",
+          "cell": "4,-3,-1"
+        }
+      },
+      "map_lynn_cave": {
+        "-4,3,1": {
+          "name": "西側出口",
+          "map": "map_lynn_valley",
+          "cell": "-11,11,0"
+        },
+        "4,-3,-1": {
+          "name": "東側出口",
+          "map": "map_lynn_valley",
+          "cell": "6,-11,5"
+        }
+      }
     }
   },
   "character_art": {

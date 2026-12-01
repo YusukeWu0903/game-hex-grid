@@ -7,6 +7,59 @@ const Catalog = preload("res://core/catalog.gd")
 const Progression = preload("res://core/progression.gd")
 
 var map: Dictionary = {}
+# Empty layer is the surface, also the default for older saves.
+var layers: Dictionary = {}
+var links: Dictionary = {}
+var view_layer = ""
+var transfer_report = ""
+var arrival_id = ""
+
+func setup_layers() -> void:
+	layers = {"":map}
+	links = Catalog.data().get("map_links",{}).get(mission.get("levelId",""),{})
+	view_layer = ""
+	arrival_id = ""
+	transfer_report = ""
+	for source in links:
+		for link in links[source].values():
+			if link.map!=map.mapId and not layers.has(link.map):
+				layers[link.map]=JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/%s.json" % link.map))
+
+func layer_map(layer: String) -> Dictionary:
+	return map if layer.is_empty() else layers.get(layer,{})
+
+func local_units(layer: String) -> Array:
+	if links.is_empty():return units
+	return units.filter(func(u):return u.get("layer","")==layer)
+
+func portals(layer: String) -> Dictionary:
+	return links.get(map.get("mapId","") if layer.is_empty() else layer,{})
+
+func portal_for(unit: Dictionary) -> Dictionary:
+	return portals(unit.get("layer","")).get(Hex.key(unit.cell),{})
+
+func resolve_transfers() -> void:
+	var reports: Array[String]=[]
+	arrival_id=""
+	for unit in units:
+		if not unit.has("pending_entry"):continue
+		var entry=unit.pending_entry
+		unit.erase("pending_entry")
+		var link=portal_for(unit)
+		if unit.hp<=0 or entry!=Hex.key(unit.cell) or link.is_empty():continue
+		var dest="" if link.map==map.mapId else str(link.map)
+		var at=Hex.cell(link.cell)
+		if not Rules.unit_at(local_units(dest),at).is_empty():
+			reports.append(unit.name+"：出口被占用，留在原地。")
+			continue
+		unit.layer=dest
+		unit.cell=at
+		reports.append(unit.name+"抵達"+layer_map(dest).name)
+		if arrival_id.is_empty():
+			arrival_id=unit.id
+			view_layer=dest
+	transfer_report="　".join(reports)
+
 var units: Array = []
 var allowed_ids: Array = []
 var phase = "MENU"
@@ -65,6 +118,7 @@ func prepare(new_map: Dictionary, roster_ids: Array, enemy_ids: Array, config: D
 	story = {"seen":[],"log":[]}
 	result_reason = ""
 	map = new_map.duplicate(true)
+	setup_layers()
 	allowed_ids = roster_ids.duplicate()
 	units = []
 	turn = 1
@@ -151,7 +205,7 @@ func reachable(id: String) -> Dictionary:
 	var unit = get_unit(id)
 	if not can_control(id) or unit.moved:
 		return {}
-	return Hex.search(map,unit.cell,unit.movement,Rules.occupied(units,id))
+	return Hex.search(layer_map(unit.get("layer","")),unit.cell,unit.movement,Rules.occupied(local_units(unit.get("layer","")),id))
 
 func move_unit(id: String, to: Vector3i) -> Array[Vector3i]:
 	var search = reachable(id)
@@ -171,7 +225,7 @@ func can_undo_move(id: String) -> bool:
 	if not unit.moved or not unit.has("move_origin"):return false
 	var p=unit.move_origin
 	var origin=Vector3i(int(p[0]),int(p[1]),int(p[2]))
-	return Hex.terrain_cost(map,origin)>=0 and Rules.unit_at(units,origin).is_empty()
+	return Hex.terrain_cost(layer_map(unit.get("layer","")),origin)>=0 and Rules.unit_at(local_units(unit.get("layer","")),origin).is_empty()
 
 func undo_move(id: String) -> bool:
 	if not can_undo_move(id):return false
@@ -192,7 +246,9 @@ func attack(id: String, target_id: String, skill: bool) -> Dictionary:
 func wait_unit(id: String) -> bool:
 	if not can_control(id):
 		return false
-	get_unit(id).acted = true
+	var actor=get_unit(id)
+	if not portal_for(actor).is_empty():actor.pending_entry=Hex.key(actor.cell)
+	actor.acted = true
 	settle()
 	return true
 
@@ -220,7 +276,7 @@ func enemy_plan(id: String) -> Dictionary:
 		return {"path":[], "target_id":"", "cost":0}
 	var skill_action = Catalog.action(unit,true)
 	var use_skill = Catalog.data().jobs[unit.job].ai_policy=="prefer_skill" and unit.mp>=skill_action.mp_cost
-	var plan = Rules.plan_ai(map,unit,units,Catalog.action(unit,use_skill))
+	var plan = Rules.plan_ai(layer_map(unit.get("layer","")),unit,local_units(unit.get("layer","")),Catalog.action(unit,use_skill))
 	plan.skill = use_skill
 	return plan
 
@@ -231,7 +287,7 @@ func commit_enemy(id: String, plan: Dictionary) -> Dictionary:
 	unit.guard = 0
 	if not plan.path.is_empty():
 		# Validate a plan again against current occupancy and movement budget.
-		var reachable_result = Hex.search(map,unit.cell,unit.movement,Rules.occupied(units,id))
+		var reachable_result = Hex.search(layer_map(unit.get("layer","")),unit.cell,unit.movement,Rules.occupied(local_units(unit.get("layer","")),id))
 		var destination: Vector3i = plan.path[-1]
 		if not reachable_result.costs.has(Hex.key(destination)):
 			return {"ok":false}
@@ -253,6 +309,7 @@ func next_round() -> bool:
 			return false
 	if check_mission(true): return true
 	turn += 1
+	resolve_transfers()
 	for unit in units:
 		unit.acted = false
 		unit.moved = false
@@ -272,7 +329,7 @@ func resolve_attack(actor: Dictionary, target: Dictionary, action: Dictionary) -
 	if not Rules.can_attack(actor,target,action) or action.get("effect","")=="guard": return {"ok":false,"damage":0}
 	var victims = [target]
 	if int(action.get("radius",0))>0:
-		victims = units.filter(func(u): return u.faction!=actor.faction and u.hp>0 and Hex.distance(u.cell,target.cell)<=int(action.radius))
+		victims = local_units(actor.get("layer","")).filter(func(u): return u.faction!=actor.faction and u.hp>0 and Hex.distance(u.cell,target.cell)<=int(action.radius))
 	var primary = Rules.apply_attack(actor,target,action,rng)
 	if not primary.ok: return primary
 	primary.hits = [{"id":target.id,"cell":target.cell,"damage":primary.damage,"landed":primary.landed,"critical":primary.critical}]
@@ -304,7 +361,7 @@ func use_item(actor_id: String, target_id: String, item_id: String) -> bool:
 	var item = Catalog.data().items.get(item_id,{})
 	var actor = get_unit(actor_id)
 	var target = get_unit(target_id)
-	if item.is_empty() or target.is_empty() or target.faction!="PLAYER" or Hex.distance(actor.cell,target.cell)>int(item.range): return false
+	if item.is_empty() or target.is_empty() or target.faction!="PLAYER" or target.get("layer","")!=actor.get("layer","") or Hex.distance(actor.cell,target.cell)>int(item.range): return false
 	if (int(item.hp)==0 or target.hp>=target.max_hp) and (int(item.mp)==0 or target.mp>=target.max_mp): return false
 	target.hp = mini(target.max_hp,target.hp+int(item.hp))
 	target.mp = mini(target.max_mp,target.mp+int(item.mp))
@@ -319,7 +376,7 @@ func open_chest(id: String, cell: Vector3i) -> bool:
 	var key = Hex.key(cell)
 	if not can_control(id) or opened_chests.has(key) or not map.get("chests",{}).has(key): return false
 	var actor = get_unit(id)
-	if actor.cell!=cell: return false
+	if not str(actor.get("layer","")).is_empty() or actor.cell!=cell: return false
 	var definition = Catalog.data().chest_tables.get(map.chests[key],{})
 	if definition.is_empty(): return false
 	opened_chests[key] = true
@@ -336,7 +393,7 @@ func roll_loot(table_id: String) -> void:
 			pending_loot[row.item] = int(pending_loot.get(row.item,0))+count
 
 func round_state() -> Dictionary:
-	return {"story":story.duplicate(true),"turn":turn,"units":units.duplicate(true),"inventory":inventory.duplicate(true),"pending_loot":pending_loot.duplicate(true),"pending_exp":pending_exp.duplicate(true),"opened_chests":opened_chests.duplicate(true),"defeated_ids":defeated_ids.duplicate(true),"rng_state":str(rng.state)}
+	return {"view_layer":view_layer,"story":story.duplicate(true),"turn":turn,"units":units.duplicate(true),"inventory":inventory.duplicate(true),"pending_loot":pending_loot.duplicate(true),"pending_exp":pending_exp.duplicate(true),"opened_chests":opened_chests.duplicate(true),"defeated_ids":defeated_ids.duplicate(true),"rng_state":str(rng.state)}
 
 func capture_round() -> void:
 	history.append(round_state())
@@ -346,6 +403,9 @@ func rewind_to(round_number: int) -> bool:
 	for i in range(history.size()):
 		if int(history[i].turn)!=round_number: continue
 		var state = history[i].duplicate(true)
+		view_layer=state.get("view_layer","")
+		arrival_id=""
+		transfer_report=""
 		units = state.units
 		story = state.get("story",{"seen":[],"log":[]}).duplicate(true)
 		inventory = state.inventory
@@ -376,6 +436,8 @@ func export_rpg() -> Dictionary:
 	return value
 
 func import_rpg(value: Dictionary) -> void:
+	setup_layers()
+	view_layer=value.get("view_layer","")
 	story = value.get("story",{"seen":[],"log":[]}).duplicate(true)
 	progression = Catalog.normalize_numbers(value.get("progression",{}).duplicate(true))
 	pending_exp = Catalog.normalize_numbers(value.get("pending_exp",{}).duplicate(true))

@@ -21,6 +21,7 @@ func click(node):
  while parent!=null and not parent is ScrollContainer:parent=parent.get_parent()
  if parent is ScrollContainer:parent.ensure_control_visible(node)
  for i in range(3):await process_frame
+ if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
  var at=node.get_global_rect().get_center()
  for down in [true,false]:
   var e=InputEventMouseButton.new();e.position=at;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=down;root.push_input(e,true);await process_frame
@@ -54,13 +55,14 @@ func run():
  app.party.save_payload(app.party.inventory,app.party.loadouts,app.party.settled_ids)
  app.campaign_hub.open_town();Panels.party(app.campaign_hub)
  await click(caption(app.campaign_hub.modal,"角色"))
- await click(caption(app.campaign_hub.modal,"琳恩"))
+ await click(named("Actor_player_archer_01"))
+ for i in 4:await process_frame
  var found_rates=false
  for label in app.campaign_hub.modal.find_children("*","Label",true,false):
-  if label.text=="命中 95%　閃避 6%　暴擊 10%":found_rates=true
+  if label.text=="95%":found_rates=true
  check(found_rates,"archer rates shown in status")
  await shot("archer-character-status")
- await click(caption(app.campaign_hub.modal,"艾爾"))
+ await click(named("Actor_player_swordsman_01"))
  await click(caption(app.campaign_hub.modal,"裝備"))
  var before=FileAccess.get_file_as_string(app.party.path)
  choose(named("Gear_weapon"),"鋼劍");await process_frame

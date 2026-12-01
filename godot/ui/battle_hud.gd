@@ -4,6 +4,9 @@ const Chrome=preload("res://ui/game_chrome.gd")
 const Mission=preload("res://core/mission_rules.gd")
 const Catalog=preload("res://core/catalog.gd")
 const Chapter=preload("res://ui/chapter_flow.gd")
+const BattleChrome=preload("res://ui/battle_chrome.gd")
+var hp_bar: ProgressBar
+var mp_bar: ProgressBar
 var app
 var turn_label: Label
 var actor: Control
@@ -19,15 +22,16 @@ var modal_body: VBoxContainer
 var modal_kind=""
 var focus_before: Control
 var result_key=""
+var portraits: Dictionary={}
 var last_actor=""
 var victory_battle_id=""
 var victory_stage=0
 func paper_label(parent, value: String, size_value: int = 18, leather: bool = false) -> Label:
- var panel=PanelContainer.new();panel.add_theme_stylebox_override("panel",Chrome.hud_surface());parent.add_child(panel)
+ var panel=PanelContainer.new();panel.add_theme_stylebox_override("panel",BattleChrome.plate());parent.add_child(panel)
  var label=Label.new();label.text=value;label.add_theme_font_size_override("font_size",size_value);label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;panel.add_child(label);label.add_theme_color_override("font_color",Color("e4dece"));return label
 func action(parent, value: String, callback: Callable, disabled: bool = false) -> Button:
  var b=Button.new();b.text=value;b.disabled=disabled;b.custom_minimum_size.y=42;b.pressed.connect(callback);parent.add_child(b);Chrome.bind(b,app)
- if parent==orders or parent==context_actions or parent==self:Chrome.primary(b)
+ BattleChrome.button(b)
  return b
 func clear(parent):
  for child in parent.get_children():parent.remove_child(child);child.queue_free()
@@ -35,17 +39,19 @@ func _ready():
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_IGNORE
  Chrome.apply(self)
  z_index=6
- var turn=Control.new();turn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP);turn.offset_left=-150;turn.offset_right=150;turn.offset_top=14;turn.offset_bottom=70;turn.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(turn)
+ var turn=Control.new();turn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP);turn.offset_left=-205;turn.offset_right=205;turn.offset_top=14;turn.offset_bottom=60;turn.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(turn)
  turn_label=paper_label(turn,"第 1 回合",22,true);turn_label.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- orders=HBoxContainer.new();orders.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);orders.offset_left=-300;orders.offset_right=-20;orders.offset_top=16;orders.offset_bottom=60;add_child(orders)
+ orders=HBoxContainer.new();orders.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);orders.alignment=BoxContainer.ALIGNMENT_END;orders.offset_left=-300;orders.offset_right=-20;orders.offset_top=16;orders.offset_bottom=60;add_child(orders)
  actor=Control.new();actor.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT);actor.offset_left=15;actor.offset_top=-200;actor.offset_right=345;actor.offset_bottom=-20;actor.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(actor)
- portrait=TextureRect.new();portrait.position=Vector2.ZERO;portrait.size=Vector2(150,180);portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE;actor.add_child(portrait)
- actor_text=paper_label(actor,"",18,true);actor_text.get_parent().position=Vector2(140,45);actor_text.get_parent().size=Vector2(192,120);actor_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
- var actor_style=Chrome.hud_surface();actor_style.content_margin_left=12;actor_text.get_parent().add_theme_stylebox_override("panel",actor_style)
+ var plate=Panel.new();plate.position=Vector2(108,65);plate.size=Vector2(240,119);plate.mouse_filter=Control.MOUSE_FILTER_IGNORE;plate.add_theme_stylebox_override("panel",BattleChrome.plate());actor.add_child(plate)
+ actor_text=Label.new();actor_text.position=Vector2(28,10);actor_text.add_theme_font_size_override("font_size",17);actor_text.add_theme_color_override("font_color",Color("fff1d4"));plate.add_child(actor_text)
+ hp_bar=resource_row(plate,"HP",49,Color("65b98a"))
+ mp_bar=resource_row(plate,"MP",80,Color("62add2"))
+ portrait=TextureRect.new();portrait.position=Vector2(-12,-5);portrait.size=Vector2(153,194);portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE;actor.add_child(portrait)
  context_actions=HBoxContainer.new();context_actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM);context_actions.offset_left=-290;context_actions.offset_right=290;context_actions.offset_top=-72;context_actions.offset_bottom=-24;context_actions.alignment=BoxContainer.ALIGNMENT_CENTER;add_child(context_actions)
  var overview=action(self,"Tab  戰況",toggle_overview);overview.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT);overview.offset_left=-182;overview.offset_right=-14;overview.offset_top=-202;overview.offset_bottom=-160
  tip=Label.new();tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP);tip.offset_left=-340;tip.offset_right=340;tip.offset_top=77;tip.offset_bottom=106;tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;tip.mouse_filter=Control.MOUSE_FILTER_IGNORE;tip.add_theme_color_override("font_color",Color("f1eee4"));tip.add_theme_color_override("font_shadow_color",Color("252923"));tip.add_theme_constant_override("shadow_offset_x",1);tip.add_theme_constant_override("shadow_offset_y",1);add_child(tip)
- hover_tip=paper_label(self,"",16);hover_tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;var hp=hover_tip.get_parent();hp.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM);hp.offset_left=-300;hp.offset_right=300;hp.offset_top=-145;hp.offset_bottom=-82;hp.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ hover_tip=paper_label(self,"",16);hover_tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;var hp=hover_tip.get_parent();hp.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM);hp.offset_left=-300;hp.offset_right=300;hp.offset_top=-246;hp.offset_bottom=-110;hp.mouse_filter=Control.MOUSE_FILTER_IGNORE
  modal=Control.new();modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);add_child(modal)
  var dim=ColorRect.new();dim.color=Color(0.08,0.09,0.08,0.62);dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);modal.add_child(dim)
  sheet=PanelContainer.new();sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);sheet.offset_left=70;sheet.offset_right=-70;sheet.offset_top=90;sheet.offset_bottom=-90;modal.add_child(sheet)
@@ -54,6 +60,28 @@ func _ready():
  modal.mouse_force_pass_scroll_events=false
  dim.mouse_force_pass_scroll_events=false
  modal.hide();hide()
+func hud_portrait(unit: Dictionary) -> Texture2D:
+ var path=Catalog.data().character_art[unit.id].portrait if unit.faction=="PLAYER" else "res://assets/portraits/%s.png" % Catalog.data().jobs[unit.job].enemy_portrait
+ if not portraits.has(path):
+  var source: Texture2D=load(path)
+  var bounds=Rect2(source.get_image().get_used_rect())
+  var height=bounds.size.y*.54
+  var width=minf(bounds.size.x,height*.88)
+  var crop=AtlasTexture.new()
+  crop.atlas=source
+  crop.region=Rect2(bounds.position+Vector2((bounds.size.x-width)*.5,0),Vector2(width,height))
+  portraits[path]=crop
+ return portraits[path]
+
+func resource_row(parent: Control, title: String, y: float, tint: Color) -> ProgressBar:
+ var label=Label.new();label.position=Vector2(28,y-3);label.name=title;label.add_theme_font_size_override("font_size",16);label.add_theme_color_override("font_color",Color("efe4cf"));parent.add_child(label)
+ var bar=ProgressBar.new();bar.position=Vector2(143,y+6);bar.size=Vector2(80,9);bar.show_percentage=false;bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var track=StyleBoxFlat.new();track.bg_color=Color("191818");track.set_corner_radius_all(4)
+ var fill=track.duplicate();fill.bg_color=tint
+ bar.add_theme_stylebox_override("background",track);bar.add_theme_stylebox_override("fill",fill);parent.add_child(bar)
+ bar.size=Vector2(80,9)
+ return bar
+
 func sync():
  var active=app.mode in ["BATTLE","DEPLOYMENT","RESULT"]
  visible=active;app.set_combat_layout(active)
@@ -63,12 +91,19 @@ func sync():
  var unit=app.battle.get_unit(app.inspected_id) if not app.inspected_id.is_empty() else app.selected_unit()
  actor.visible=not unit.is_empty()
  if not unit.is_empty():
-  if last_actor!=unit.id:portrait.texture=Art.portrait(unit);last_actor=unit.id
-  actor_text.text="%s · %s\nHP  %d / %d\nMP  %d / %d" % [unit.name,"我方" if unit.faction=="PLAYER" else "敵方",unit.hp,unit.max_hp,unit.mp,unit.max_mp]
+  var portrait_key=str(unit.id)+"/"+str(unit.job)
+  if last_actor!=portrait_key:portrait.texture=hud_portrait(unit);last_actor=portrait_key
+  actor_text.text="%s · %s · %s" % [unit.name,"我方" if unit.faction=="PLAYER" else "敵方","已行動" if unit.acted else "可行動"]
+  hp_bar.max_value=unit.max_hp;hp_bar.value=unit.hp
+  mp_bar.max_value=maxi(1,unit.max_mp);mp_bar.value=unit.mp
+  actor_text.get_parent().get_node("HP").text="HP  %d/%d" % [unit.hp,unit.max_hp]
+  actor_text.get_parent().get_node("MP").text="MP  %d/%d" % [unit.mp,unit.max_mp]
+ if app.mode=="BATTLE" and app.battle.layers.size()>1:turn_label.text+=" · "+app.board.map.name
  clear(orders);action(orders,"戰術指令",open_commands,app.busy)
  action(orders,"威脅 [T]"+(" ●" if app.show_all_threats else ""),func(): app.show_all_threats=not app.show_all_threats;app.battle_ui(),app.mode!="BATTLE" or app.busy)
  clear(context_actions)
  if app.mode=="DEPLOYMENT":
+  if not app.battle.map.get("briefingRoutes",[]).is_empty():action(context_actions,"路線簡報",open_briefing)
   action(context_actions,"部署名單",open_deploy)
   action(context_actions,"自動部署",func(): app.battle.auto_deploy();app.refresh_deployment())
   action(context_actions,"開始戰鬥",app.start_battle,app.battle.units.filter(func(u): return u.faction=="PLAYER").is_empty())
@@ -93,6 +128,7 @@ func open_sheet(title: String, kind: String):
  focus_before=get_viewport().gui_get_focus_owner();modal_kind=kind;clear(modal_body)
  sheet.add_theme_stylebox_override("panel",Art.style("sheet"))
  sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);sheet.offset_left=70;sheet.offset_right=-70;sheet.offset_top=90;sheet.offset_bottom=-90
+ if kind=="status":sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  if kind=="result":
   sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER);sheet.offset_left=-380;sheet.offset_right=380;sheet.offset_top=-360;sheet.offset_bottom=360
  if kind in ["commands","deploy","items"]:
@@ -100,6 +136,7 @@ func open_sheet(title: String, kind: String):
  var heading=HBoxContainer.new();modal_body.add_child(heading)
  var title_label=Label.new();title_label.text=title;title_label.add_theme_font_size_override("font_size",26);title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL;heading.add_child(title_label)
  var close=Chrome.icon_button("close","返回戰場 [Esc]",close_modal,app,40);heading.add_child(close)
+ app.board.landing_tag="";app.board.queue_redraw()
  modal.show();app.radial_actions.hide();app.board.camera_locked=true;hover_tip.get_parent().hide();close.grab_focus()
  for node in find_children("*","BaseButton",true,false):
   if not modal.is_ancestor_of(node):node.focus_mode=Control.FOCUS_NONE
@@ -123,6 +160,13 @@ func toggle_overview():
  if app.busy:return
  if modal.visible and modal_kind=="overview":close_modal();return
  var body=open_sheet("戰況總覽", "overview")
+ if app.mode=="BATTLE" and app.battle.layers.size()>1:
+  var tabs=HBoxContainer.new();body.add_child(tabs)
+  for layer in app.battle.layers:
+   action(tabs,app.battle.layer_map(layer).name,func():
+    close_modal()
+    app.view_battle_layer(layer)
+    toggle_overview(),layer==app.battle.view_layer)
  var row=HBoxContainer.new();row.size_flags_vertical=Control.SIZE_EXPAND_FILL;row.add_theme_constant_override("separation",25);body.add_child(row)
  var map=preload("res://ui/tactical_overview.gd").new();map.app=app;row.add_child(map)
  map.cell_chosen.connect(func(cell):close_modal();app.board.focus_cell(cell))
@@ -132,7 +176,7 @@ func toggle_overview():
  if app.level.get("winCondition")=="CHEST_AND_ALL":
   var progress=Label.new();progress.text=Chapter.progress_text(app.battle);progress.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;info.add_child(progress)
  for faction in ["PLAYER","ENEMY"]:
-  var units=app.battle.units.filter(func(u):return u.faction==faction and u.hp>0)
+  var units=app.board.units.filter(func(u):return u.faction==faction and u.hp>0)
   var label=Label.new();label.text=("藍色 · 我方" if faction=="PLAYER" else "紅色 · 敵方")+"  %d 人" % units.size();info.add_child(label)
   for unit in units:
    action(info,"%s  HP %d/%d" % [unit.name,unit.hp,unit.max_hp],func():close_modal();app.board.focus_cell(unit.cell))
@@ -156,6 +200,36 @@ func open_commands():
  action(body,"重置視角",func():close_modal();app.board.reset_camera())
  action(body,"操作說明 [F1]",app.show_help)
  action(body,"返回世界地圖",func():app.confirm("離開這場戰鬥？尚未保存的進度不會保留。",app.show_menu))
+func open_briefing():
+ if app.mode!="DEPLOYMENT":return
+ var body=open_sheet(app.battle.map.name+"　｜　部署簡報","briefing")
+ if body==null:return
+ var map=preload("res://ui/tactical_overview.gd").new()
+ map.app=app
+ map.briefing=true
+ body.add_child(map)
+ map.custom_minimum_size=Vector2(200,160)
+ for i in app.battle.map.briefingRoutes.size():
+  var route=app.battle.map.briefingRoutes[i]
+  var legend=Label.new()
+  var cost=0
+  for key in route.cells.slice(1):cost+=app.Hex.terrain_cost(app.battle.map,app.Hex.cell(key))
+  legend.text="%s　%s　｜　%d 格 · 移動成本 %d　｜　%s" % [String.chr(65+i),route.name,route.cells.size()-1,cost,route.note]
+  legend.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  legend.add_theme_color_override("font_color",Color("513513") if i%2==0 else Color("17483e"))
+  body.add_child(legend)
+ if not app.board.portal_cells.is_empty():
+  var entrances=Label.new()
+  var locations: Array[String]=[]
+  for key in app.board.portal_cells:
+   locations.append(app.board.portal_cells[key].name+" "+app.Hex.coordinate_label(app.Hex.cell(key)))
+  entrances.text="山洞　"+"　／　".join(locations)+"　·　在洞口休息，下次我方回合轉移"
+  body.add_child(entrances)
+ var goal=Label.new()
+ goal.text=Mission.description(app.battle.mission,app.battle.turn)
+ goal.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ body.add_child(goal)
+ action(body,"開始佈陣",close_modal)
 func open_deploy():
  var body=open_sheet("出戰部署","deploy")
  if body==null:return

@@ -23,15 +23,26 @@ static func settings(hub) -> void:
  var app=hub.app
  var body=hub.show_sheet("系統選單",true)
  var rows=VBoxContainer.new();rows.custom_minimum_size.x=400;body.add_child(rows)
- for spec in [["sound","音效"],["reduced_motion","減少動態"],["cinematics","戰鬥演出"]]:
+ for spec in [["sound","遊戲聲音"],["reduced_motion","減少動態"],["cinematics","戰鬥演出"]]:
   var toggle=CheckButton.new();toggle.text=spec[1];toggle.button_pressed=app.preferences.values[spec[0]];rows.add_child(toggle)
   toggle.toggled.connect(func(value):
    app.settings_controls[spec[0]].button_pressed=value
    Chrome.Juice.reduced_motion=app.reduced_motion
    if app.reduced_motion: Chrome.Juice.snap_tree(hub))
- hub.text(rows,"音效音量",18)
+ hub.text(rows,"總音量",18)
  var volume=HSlider.new();volume.min_value=0;volume.max_value=100;volume.step=5;volume.value=app.preferences.values.volume;volume.custom_minimum_size=Vector2(360,36);rows.add_child(volume)
  volume.value_changed.connect(func(value): app.settings_controls.volume.value=value)
+ for spec in [["Music","music_volume","音樂"],["SFX","sfx_volume","音效"]]:
+  var channel=HSlider.new()
+  channel.min_value=0;channel.max_value=100;channel.step=5
+  channel.value=app.preferences.values[spec[1]]
+  var caption=hub.text(rows,"%s　%d%%" % [spec[2],int(channel.value)],18)
+  rows.add_child(channel)
+  channel.value_changed.connect(func(value):
+   app.audio.set_channel(spec[0],int(value))
+   app.preferences.values[spec[1]]=int(value)
+   caption.text="%s　%d%%" % [spec[2],int(value)]
+   app.settings_timer.start())
  button(hub,rows,"繼續遊戲",hub.close_sheet)
  button(hub,rows,"操作說明",func(): app.show_help())
  button(hub,rows,"自由演練 / 關卡編輯",func(): hub.close_sheet();app.show_menu(true))

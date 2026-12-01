@@ -61,7 +61,10 @@ var status_label: Label
 var detail_label: Label
 var message_label: Label
 var context_label: Label
-var mode = "MENU"
+var mode = "MENU":
+	set(next):
+		mode=next
+		if is_instance_valid(audio): audio.scene_changed(next)
 var inspected_id = ""
 var show_all_threats = false
 var selection = ""
@@ -84,6 +87,9 @@ var confirm_action: Callable
 var name_input: LineEdit
 var map_picker: OptionButton
 var level_picker: OptionButton
+var forecast_details = false
+var movement_search: Dictionary = {}
+var landing_cache: Dictionary = {}
 var hover_cell = Vector3i(999,999,999)
 var attack_button: Button
 var skill_button: Button
@@ -123,6 +129,9 @@ func _ready() -> void:
 	add_child(story_overlay)
 	story_overlay.motion_enabled = not reduced_motion
 	story_overlay.finished.connect(story_finished)
+	story_overlay.music_cue.connect(audio.section_music)
+	story_overlay.visibility_changed.connect(func():
+		if not story_overlay.visible:audio.section_music(""))
 	phase_banner=preload("res://ui/phase_banner.gd").new()
 	add_child(phase_banner)
 	level = store.levels[0].duplicate(true)
@@ -132,6 +141,14 @@ func _ready() -> void:
 	if not preferences.error.is_empty():
 		notice(preferences.error)
 	set_process_unhandled_key_input(true)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--mission="):
+			var id=arg.trim_prefix("--mission=")
+			if Campaign.has(id) and Campaign.unlocked(id,party.campaign):
+				campaign_hub.hide()
+				Chapter.enter(self,Campaign.level(id))
+			break
+
 
 func build_theme() -> void:
 	var t = Theme.new()
@@ -223,11 +240,13 @@ func build_shell() -> void:
 		persist_preferences())
 	audio = Audio.new()
 	add_child(audio)
+	audio.scene_changed(mode)
 	audio.enabled = preferences.values.sound
 	audio.set_volume(preferences.values.volume)
+	audio.set_channel("Music",preferences.values.music_volume)
+	audio.set_channel("SFX",preferences.values.sfx_volume)
 	sound.toggled.connect(func(value):
 		audio.enabled = value
-		if not value: audio.player.stop()
 		preferences.values.sound = value
 		persist_preferences())
 	var volume = HSlider.new()
@@ -237,8 +256,8 @@ func build_shell() -> void:
 	volume.max_value = 100
 	volume.step = 5
 	volume.value = preferences.values.volume
-	volume.tooltip_text = "音效音量 %d%%" % preferences.values.volume
-	volume.accessibility_name = "音效音量"
+	volume.tooltip_text = "總音量 %d%%" % preferences.values.volume
+	volume.accessibility_name = "總音量"
 	top.add_child(volume)
 	settings_timer = Timer.new()
 	settings_timer.one_shot = true
@@ -248,7 +267,7 @@ func build_shell() -> void:
 	volume.value_changed.connect(func(value):
 		preferences.values.volume = int(value)
 		audio.set_volume(value)
-		volume.tooltip_text = "音效音量 %d%%" % int(value)
+		volume.tooltip_text = "總音量 %d%%" % int(value)
 		settings_timer.start())
 	var cinema_toggle = CheckButton.new()
 	settings_controls.cinematics = cinema_toggle
@@ -389,6 +408,7 @@ func clear_sidebar() -> void:
 func label(text: String, font_size: int = 16) -> Label:
 	var item = Label.new()
 	item.text = text
+	if font_size>=20:item.theme_type_variation="SectionHeading"
 	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item.add_theme_font_size_override("font_size",font_size)
 	sidebar.add_child(item)
@@ -438,6 +458,8 @@ func invalidate_animation() -> void:
 	board.area_cells = {}
 	board.objective_cells = {}
 	board.objective_roles = {}
+	board.portal_cells={}
+	board.landing_tag=""
 	board.threat_cells.clear()
 	board.inspected_id = ""
 	inspected_id = ""
@@ -557,6 +579,7 @@ func begin_deployment(config: Dictionary, map_override: Dictionary = {}, selecte
 				board.focus_cell(Hex.cell(key))
 				break
 	notice("開啟部署名單選角色，再點我方出生格；右鍵可收回已部署角色。")
+	if not battle.map.get("briefingRoutes",[]).is_empty(): battle_hud.open_briefing()
 
 func refresh_deployment() -> void:
 	Chapter.checkpoint(self,"DEPLOY")
@@ -666,7 +689,7 @@ func sync_radial_actions() -> void:
 	wait_button = radial_actions.buttons.WAIT
 	var selected = selected_unit()
 	if mode == "BATTLE" and action_mode == "COMMAND" and not busy and battle.can_control(selection):
-		radial_actions.configure(selected,battle.map.get("chests",{}).has(Hex.key(selected.cell)) and not battle.opened_chests.has(Hex.key(selected.cell)))
+		radial_actions.configure(selected,board.map.get("chests",{}).has(Hex.key(selected.cell)) and not battle.opened_chests.has(Hex.key(selected.cell)),str(battle.portal_for(selected).get("name","")))
 	else:
 		radial_actions.hide()
 
@@ -680,11 +703,28 @@ func on_radial_action(action: String) -> void:
 		"ITEM": choose_action(action)
 		_: choose_action(action)
 
+func view_battle_layer(layer: String) -> void:
+	if mode!="BATTLE" or not battle.layers.has(layer):return
+	if layer!=battle.view_layer or board.map!=battle.layer_map(layer):
+		battle.view_layer=layer
+		selection=""
+		inspected_id=""
+		action_mode="MOVE"
+		board.effects.clear()
+		board.visual_positions.clear()
+		sync_board()
+		board.reset_camera()
+		for unit in board.units:
+			if unit.faction=="PLAYER":
+				board.focus_cell(unit.cell)
+				break
+
 func select_unit(id: String) -> void:
 	if busy or not battle.can_control(id):
 		return
+	view_battle_layer(battle.get_unit(id).get("layer",""))
 	selection = id
-	if int(battle.map.radius)>4: board.focus_cell(battle.get_unit(id).cell)
+	if int(board.map.radius)>4: board.focus_cell(battle.get_unit(id).cell)
 	inspected_id = ""
 	action_mode = "COMMAND"
 	battle_ui()
@@ -722,8 +762,9 @@ func inspect_next_unit() -> void:
 			if unit.hp>0 and unit.faction==faction: ordered.append(unit.id)
 	if ordered.is_empty(): return
 	var index = (ordered.find(inspected_id)+1) % ordered.size()
-	inspected_id = ordered[index]
-	var unit = battle.get_unit(inspected_id)
+	var unit = battle.get_unit(ordered[index])
+	view_battle_layer(unit.get("layer",""))
+	inspected_id=unit.id
 	board.focus_cell(unit.cell)
 	battle_ui()
 	notice("查看 %s　%s" % [unit.name,Hex.coordinate_label(unit.cell)])
@@ -731,6 +772,7 @@ func inspect_next_unit() -> void:
 func cancel_selection() -> void:
 	if busy:
 		return
+	audio.play("back")
 	inspected_id = ""
 	if action_mode in ["MOVE","ATTACK","SKILL","ITEM"] and not selection.is_empty():
 		action_mode = "COMMAND"
@@ -756,13 +798,17 @@ func wait_selected() -> void:
 		return
 	var actor_id = selection
 	var cell: Vector3i = selected_unit().cell
-	if battle.map.get("chests",{}).has(Hex.key(cell)) and not battle.opened_chests.has(Hex.key(cell)):
+	if board.map.get("chests",{}).has(Hex.key(cell)) and not battle.opened_chests.has(Hex.key(cell)):
 		if battle.open_chest(actor_id,cell):
+			audio.play("obtain")
 			selection=""
 			after_action()
 		else:notice("寶箱資料無效，行動未消耗。")
 		return
-	if not selected_unit().moved:
+	var portal=battle.portal_for(selected_unit())
+	if not portal.is_empty():
+		confirm(("" if selected_unit().moved else "這名角色還沒移動。")+"在%s休息，下次我方回合轉移？" % portal.name,func(): finish_wait(actor_id))
+	elif not selected_unit().moved:
 		confirm("這名角色還沒移動，確定休息並結束行動？",func(): finish_wait(actor_id))
 	else:
 		finish_wait(actor_id)
@@ -790,6 +836,7 @@ func after_action() -> void:
 			audio.play("victory")
 			var settlement_error = party.claim(battle)
 			if not settlement_error.is_empty(): notice(settlement_error)
+		else: audio.play("defeat")
 		battle_ui()
 		return
 	battle_ui()
@@ -799,42 +846,48 @@ func after_action() -> void:
 		announce_phase("PLAYER")
 
 func sync_board() -> void:
+	movement_search.clear()
+	landing_cache.clear()
+	board.landing_tag=""
+	if is_instance_valid(battle_hud): battle_hud.hover("")
 	board.area_cells = {}
 	board.objective_roles = {}
 	if mode in ["BATTLE","DEPLOYMENT","RESULT"]:
 		for id in level.get("protectedIds",[]): board.objective_roles[id] = "[保護] "
 		if level.get("winCondition")=="TARGET": board.objective_roles["enemy_%d" % int(level.get("targetEnemyIndex",0))] = "[目標] "
-	board.objective_cells = MissionUI.goal_cells(level,battle.map) if mode in ["BATTLE","DEPLOYMENT","RESULT"] else {}
+	board.objective_cells = MissionUI.goal_cells(level,battle.map) if battle.view_layer.is_empty() and mode in ["BATTLE","DEPLOYMENT","RESULT"] else {}
 	if mode in ["BATTLE","DEPLOYMENT","RESULT"]:
-		board.map = battle.map
+		board.map = battle.layer_map(battle.view_layer)
+		board.portal_cells=battle.portals(battle.view_layer)
 		board.invalid_cells = {}
-		board.units = battle.units
+		board.units = battle.local_units(battle.view_layer)
 		board.opened_chests = battle.opened_chests
 	board.selected_id = selection
 	board.inspected_id = inspected_id
 	board.camera_locked = busy
 	board.threat_cells = {}
 	if mode == "BATTLE" and not busy:
-		for enemy in battle.units:
+		for enemy in board.units:
 			if enemy.faction == "ENEMY" and (show_all_threats or enemy.id == inspected_id):
-				board.threat_cells.merge(Rules.threat_cells(battle.map,enemy,battle.units,Catalog.action(enemy)))
+				board.threat_cells.merge(Rules.threat_cells(board.map,enemy,board.units,Catalog.action(enemy)))
 	board.show_spawns = mode in ["DEPLOYMENT","MAP_EDITOR"]
 	board.reachable = {}
 	board.target_cells = {}
 	board.path = []
 	if mode == "BATTLE":
 		state_label.text = "第 %d 回合  ·  %s" % [battle.turn,"我方回合" if battle.phase == "PLAYER" else "敵方回合"]
-		context_label.text = "%s  ·  %s" % [battle.map.name,Mission.victory_text(level)]
+		context_label.text = "%s  ·  %s" % [board.map.name,Mission.victory_text(level)]
 		detail_label.text = "選擇角色，在棋子周圍下達指令；右鍵 / Esc 返回或取消。"
 		var unit = selected_unit()
 		if not busy and not unit.is_empty() and battle.can_control(selection):
 			if action_mode in ["MOVE","COMMAND"] and not selected_unit().get("moved",true):
-				board.reachable = battle.reachable(selection).get("costs",{})
+				movement_search = battle.reachable(selection)
+				board.reachable = movement_search.get("costs",{}).duplicate()
 				board.reachable.erase(Hex.key(unit.cell))
 			elif action_mode in ["ATTACK","SKILL"]:
 				var action = Catalog.action(unit,action_mode == "SKILL")
 				if unit.mp >= action.mp_cost:
-					for cell in Hex.map_cells(battle.map):
+					for cell in Hex.map_cells(board.map):
 						var distance = Hex.distance(unit.cell,cell)
 						if distance >= action.range_min and distance <= action.range_max:
 							board.target_cells[Hex.key(cell)] = true
@@ -846,6 +899,7 @@ func sync_board() -> void:
 func on_cell_hovered(cell: Vector3i) -> void:
 	if is_instance_valid(battle_hud) and battle_hud.visible and battle_hud.modal.visible: return
 	board.area_cells = {}
+	board.landing_tag=""
 	hover_cell = cell
 	if not Hex.contains(board.map,cell):
 		detail_label.text = ""
@@ -857,21 +911,36 @@ func on_cell_hovered(cell: Vector3i) -> void:
 	var terrain_names = {"PLAIN":"平地","FOREST":"森林","SWAMP":"沼澤","HILLS":"丘陵","MOUNTAIN":"山脈","WATER":"水域"}
 	var cost = Hex.terrain_cost(board.map,cell)
 	var detail = "%s · %s" % [terrain_names.get(terrain,terrain),"不可通行" if cost < 0 else "移動成本 %d" % cost]
+	if board.portal_cells.has(Hex.key(cell)):
+		detail += "　｜　%s · 休息後於下次我方回合轉移" % board.portal_cells[Hex.key(cell)].name
 	var target = Rules.unit_at(board.units,cell)
 	if not target.is_empty():
 		detail += "  |  %s  HP %d/%d  MP %d/%d" % [target.name,target.hp,target.max_hp,target.mp,target.max_mp]
 	if mode == "BATTLE" and not busy and battle.can_control(selection):
 		var unit = selected_unit()
 		if action_mode in ["MOVE","COMMAND"] and not selected_unit().get("moved",true):
-			board.path = Hex.route(battle.reachable(selection),cell)
+			board.path = Hex.route(movement_search,cell)
+			if not board.path.is_empty():
+				if not landing_cache.has(cell):
+					landing_cache[cell]=Rules.landing_threats(board.map,board.units,unit,cell)
+				var threats: Array=landing_cache[cell]
+				if not threats.is_empty():
+					board.landing_cell=cell
+					board.landing_tag="%d 名敵軍可普攻" % threats.size()
+					detail+="\n"+("、".join(threats) if forecast_details else "按住 Shift 查看威脅來源與普攻射程")
 		elif action_mode in ["ATTACK","SKILL"] and not target.is_empty():
 			var action = Catalog.action(unit,action_mode == "SKILL")
 			if Rules.can_attack(unit,target,action):
 				var odds = Rules.forecast(unit,target,action)
-				detail += "\n命中 %d%%　命中後暴擊 %d%%　傷害 %d／暴擊 %d" % [odds.hit,odds.critical,odds.normal_damage,odds.critical_damage]
+				detail = "%s　→　%s　｜　%s" % [unit.name,target.name,action.name]
+				detail += "\n對此目標命中　%d%%\n命中後暴擊　%d%%\n一般傷害　%d　／　暴擊傷害　%d" % [odds.hit,odds.critical,odds.normal_damage,odds.critical_damage]
+				if forecast_details:
+					detail += "\n自身命中 %d　招式 %+d　敵方迴避 −%d　（下限 %d%%／上限 %d%%）" % [odds.accuracy,odds.action_accuracy,odds.evasion,odds.hit_min,odds.hit_max]
+				else:
+					detail += "\n按住 Shift 查看命中明細"
 				if int(action.get("radius",0))>0:
 					for offset in Hex.cells(int(action.radius)):
-						if Hex.contains(battle.map,cell+offset): board.area_cells[Hex.key(cell+offset)] = true
+						if Hex.contains(board.map,cell+offset): board.area_cells[Hex.key(cell+offset)] = true
 					detail += " · 範圍內只傷敵人"
 			else:
 				detail += "  |  "+Rules.attack_error(unit,target,action)
@@ -907,13 +976,14 @@ func on_cell_clicked(cell: Vector3i, mouse_button: int) -> void:
 	if mouse_button != MOUSE_BUTTON_LEFT:
 		return
 	if action_mode=="ITEM":
-		var friend = Rules.unit_at(battle.units,cell)
+		var friend = Rules.unit_at(board.units,cell)
 		if battle.use_item(selection,str(friend.get("id","")),selected_item):
+			audio.play("obtain")
 			selection = ""
 			after_action()
 		else: notice("先選道具，再點需要回復的自己或相鄰友軍；無效操作不消耗。")
 		return
-	var clicked = Rules.unit_at(battle.units,cell)
+	var clicked = Rules.unit_at(board.units,cell)
 	if not clicked.is_empty() and (selection.is_empty() or action_mode == "COMMAND") and not battle.can_control(clicked.id):
 		selection = ""
 		inspected_id = clicked.id
@@ -967,6 +1037,8 @@ func on_cell_clicked(cell: Vector3i, mouse_button: int) -> void:
 		after_action()
 
 func present_combat(actor: Dictionary, target: Dictionary, action: Dictionary, result: Dictionary) -> void:
+	var strike="spell" if action.get("damage_type")=="magic" else ("bow" if actor.job=="archer" else "blade")
+	audio.play(strike)
 	if not combat_cinematics:
 		if result.get("landed",true): audio.play("hit")
 		return
@@ -1018,6 +1090,7 @@ func run_enemy_turn() -> void:
 		var unit = battle.get_unit(id)
 		if unit.is_empty():
 			continue
+		view_battle_layer(unit.get("layer",""))
 		var plan = battle.enemy_plan(id)
 		await animate_movement(id,unit.cell,plan.path,token)
 		if token != generation:
@@ -1049,7 +1122,8 @@ func run_enemy_turn() -> void:
 		selection = ""
 		action_mode = "MOVE"
 		battle_ui()
-		notice("第 %d 回合：我方行動。" % battle.turn)
+		if not battle.arrival_id.is_empty(): board.focus_cell(battle.get_unit(battle.arrival_id).cell)
+		notice("第 %d 回合：我方行動。%s" % [battle.turn,battle.transfer_report])
 		after_action()
 
 func show_result_controls() -> void:
@@ -1601,6 +1675,9 @@ func set_combat_layout(active: bool) -> void:
 	root.add_theme_constant_override("separation",0 if active else 9)
 	column.add_theme_constant_override("separation",0 if active else 9)
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode==KEY_SHIFT and not event.echo:
+		forecast_details=event.pressed
+		if mode=="BATTLE" and action_mode in ["ATTACK","SKILL","COMMAND","MOVE"]: on_cell_hovered(hover_cell)
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and not busy and not confirm_dialog.visible and not help_dialog.visible and is_instance_valid(battle_hud) and battle_hud.modal.visible and battle_hud.modal_kind=="result":
 		var presentation=battle_hud.modal.find_child("VictoryPresentation",true,false)
 		if presentation!=null:

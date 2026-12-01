@@ -36,8 +36,11 @@ var selected_id = ""
 var reachable: Dictionary = {}
 var target_cells: Dictionary = {}
 var area_cells: Dictionary = {}
+var portal_cells: Dictionary = {}
 var objective_cells: Dictionary = {}
 var objective_roles: Dictionary = {}
+var landing_cell=Vector3i.ZERO
+var landing_tag=""
 var threat_cells: Dictionary = {}
 var inspected_id = ""
 var pan_offset = Vector2.ZERO
@@ -213,6 +216,7 @@ func _draw() -> void:
 		keys.merge(target_cells)
 		keys.merge(area_cells)
 		keys.merge(objective_cells)
+		keys.merge(portal_cells)
 		if show_spawns: keys.merge(map.spawnPoints)
 		keys.merge(map.get("chests",{}))
 		if Hex.contains(map,hovered): keys[Hex.key(hovered)] = true
@@ -250,6 +254,11 @@ func _draw() -> void:
 			draw_polyline(outline,Color("#ffc96b"),2.0,true)
 		if cell == hovered:
 			draw_polyline(outline,Color("#e8cf95"),2.0,true)
+		if portal_cells.has(key):
+			var mouth=at+Vector2(0,hs*.26)
+			draw_circle(mouth,hs*.28,Color("443d49"))
+			draw_arc(mouth,hs*.28,PI,TAU,16,Color("d9b9dc"),3,true)
+			draw_line(mouth+Vector2(-hs*.28,1),mouth+Vector2(hs*.28,1),Color("bd9fbb"),2)
 		if map.get("chests",{}).has(key):
 			var chest_color = Color("#877a60") if opened_chests.has(key) else Color("#e1ba61")
 			var box = Rect2(at+Vector2(-hs*0.28,-hs*0.12),Vector2(hs*0.56,hs*0.35))
@@ -275,6 +284,14 @@ func _draw() -> void:
 		var at: Vector2 = position_of(effect.cell) + Vector2(0,-12-30.0*(1.0-effect.life))
 		text_at(at,effect.text,22,Color(1,0.8,0.6,minf(1.0,effect.life*2.0)))
 
+	if not landing_tag.is_empty():
+		var font=get_theme_default_font()
+		var extent=Vector2(font.get_string_size(landing_tag,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+30,32)
+		var at=position_of(landing_cell)+Vector2(-extent.x/2,hs*.48)
+		at.x=clampf(at.x,4,size.x-extent.x-4)
+		at.y=clampf(at.y,4,size.y-extent.y-4)
+		draw_style_box(preload("res://ui/battle_chrome.gd").plate(),Rect2(at,extent))
+		draw_string(font,at+Vector2(0,22),landing_tag,HORIZONTAL_ALIGNMENT_CENTER,extent.x,16,Color("ffcab0"))
 	draw_minimap()
 
 # Dim every part of an exhausted token, including its symbol, rim, name and bars.
@@ -344,6 +361,7 @@ func draw_minimap() -> void:
 					bitmap.set_pixel(x,y,color)
 		minimap_texture = ImageTexture.create_from_image(bitmap)
 		minimap_dirty = false
+	draw_style_box(preload("res://ui/battle_chrome.gd").plate(),rect.grow(4))
 	draw_texture_rect(minimap_texture,rect,false)
 	for key in map.spawnPoints:
 		draw_circle(rect.get_center()+Hex.to_pixel(Hex.cell(key),scale_value),2.0,Color.CYAN if map.spawnPoints[key]=="PLAYER" else Color.SALMON)
@@ -352,10 +370,6 @@ func draw_minimap() -> void:
 	var factor = scale_value/hex_size()
 	var view = Rect2(rect.get_center()-pan_offset*factor-size*0.5*factor,size*factor).intersection(rect)
 	draw_rect(view,Color("#f2dc9d"),false,1.5)
-	for corner in [rect.position,rect.end]:
-		var direction=1.0 if corner==rect.position else -1.0
-		draw_line(corner,corner+Vector2(18*direction,0),Color("a5a79b"),3)
-		draw_line(corner,corner+Vector2(0,18*direction),Color("a5a79b"),3)
 
 func _process(delta: float) -> void:
 	if map.is_empty(): return

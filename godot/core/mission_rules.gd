@@ -95,7 +95,7 @@ static func evaluate(level: Dictionary, units: Array, turn: int, defeated: Dicti
 			var c = level.get("goalCell",[0,0,0])
 			var center = Vector3i(int(c[0]),int(c[1]),int(c[2]))
 			for unit in players:
-				if (not level.has("goalUnitId") or unit.id==level.goalUnitId) and Hex.distance(unit.cell,center)<=int(level.get("goalRadius",0)): victory = true
+				if unit.get("layer","")=="" and (not level.has("goalUnitId") or unit.id==level.goalUnitId) and Hex.distance(unit.cell,center)<=int(level.get("goalRadius",0)): victory = true
 	if victory and (deadline==0 or turn<=deadline): return {"result":"VICTORY","reason":victory_text(level)}
 	if deadline>0 and turn>=deadline: return {"result":"DEFEAT","reason":"目標期限已到，本輪結束時尚未達成。"}
 	return {"result":"","reason":""}

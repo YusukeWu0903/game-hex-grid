@@ -89,6 +89,12 @@ static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
 	if not saved_rpg is Dictionary or not Progression.valid(saved_rpg.get("progression",{})): return invalid("角色經驗資料無效。")
 	var progress = saved_rpg.get("progression",{})
 	var seen_ids = {}
+	var topology=Session.new()
+	topology.map=value.map
+	topology.mission=level
+	topology.setup_layers()
+	if not value.get("rpg",{}) is Dictionary:return invalid("戰鬥資料無效。")
+	if not topology.layers.has(value.get("rpg",{}).get("view_layer","")):return invalid("觀察地圖無效。")
 	var seen_cells = {}
 	var player_count = 0
 	var enemy_count = 0
@@ -132,9 +138,17 @@ static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
 			if not integer(coordinate,-24,24):
 				return invalid("存檔座標超界。")
 		var cell = Vector3i(int(unit.cell[0]),int(unit.cell[1]),int(unit.cell[2]))
-		if Hex.terrain_cost(value.map,cell)<0 or seen_cells.has(Hex.key(cell)):
+		var layer=unit.get("layer","")
+		if not topology.layers.has(layer):return invalid("未知單位地圖。")
+		var local_map=topology.layer_map(layer)
+		var position_key=str(layer)+"/"+Hex.key(cell)
+		if Hex.terrain_cost(local_map,cell)<0 or seen_cells.has(position_key):
 			return invalid("存檔角色重疊或位於不可通行格。")
-		seen_cells[Hex.key(cell)] = true
+		seen_cells[position_key] = true
+		if unit.has("layer"):canonical.layer=layer
+		if unit.has("pending_entry"):
+			if unit.faction!="PLAYER" or not unit.acted or unit.pending_entry!=Hex.key(cell) or not topology.portals(layer).has(unit.pending_entry):return invalid("待轉移洞口無效。")
+			canonical.pending_entry=unit.pending_entry
 		canonical.cell = cell
 		canonical.hp = int(unit.hp)
 		canonical.mp = int(unit.mp)
@@ -146,7 +160,7 @@ static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
 			for n in origin:
 				if not integer(n,-24,24):return invalid("移動原點超界。")
 			var at=Vector3i(int(origin[0]),int(origin[1]),int(origin[2]))
-			if unit.faction!="PLAYER" or not unit.moved or at==cell or Hex.terrain_cost(value.map,at)<0:return invalid("移動原點無效。")
+			if unit.faction!="PLAYER" or not unit.moved or at==cell or Hex.terrain_cost(local_map,at)<0:return invalid("移動原點無效。")
 			if Hex.distance(at,cell)>canonical.movement:return invalid("移動原點超出移動力。")
 			canonical.move_origin=origin.duplicate()
 

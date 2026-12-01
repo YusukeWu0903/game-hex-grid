@@ -36,7 +36,7 @@ static func style(id: String = "paper") -> StyleBoxTexture:
   s.set_content_margin(side,9 if id!="sheet" else 20)
  return s
 static func portrait(unit: Dictionary) -> Texture2D:
- var shared={"player_archer_02":"player_archer_01","player_mage_02":"player_mage_01","player_knight_02":"player_knight_01"}
+ var shared={"player_archer_02":"player_archer_01","player_mage_02":"player_mage_01"}
  var id=shared.get(unit.get("id",""),unit.get("id",""))
  var path="res://assets/portraits/%s.png" % id
  if not ResourceLoader.exists(path): path="res://assets/portraits/%s_%s.png" % [unit.get("job","swordsman"),str(unit.get("faction","PLAYER")).to_lower()]

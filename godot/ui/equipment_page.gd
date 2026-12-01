@@ -24,7 +24,7 @@ static func style_button(b: Button, selected: bool = false, primary: bool = fals
 static func button(parent, title: String, callback: Callable, selected: bool = false, primary: bool = false) -> Button:
  var b=Button.new();b.text=title;b.custom_minimum_size.y=36;b.pressed.connect(callback);style_button(b,selected,primary);parent.add_child(b);return b
 static func text(parent, value: String, size_value: int = 18) -> Label:
- var label=Label.new();label.text=value;label.add_theme_font_size_override("font_size",size_value);parent.add_child(label);return label
+ var label=Label.new();label.text=value;label.theme_type_variation="SectionHeading" if size_value>=22 else "Label";label.add_theme_font_size_override("font_size",size_value);parent.add_child(label);return label
 static func line(parent):
  var separator=HSeparator.new();var s=StyleBoxLine.new();s.color=Color(0.35,0.34,0.29,0.25);s.thickness=1;separator.add_theme_stylebox_override("separator",s);parent.add_child(separator)
 static func page(hub, active: String) -> VBoxContainer:
@@ -103,38 +103,10 @@ static func show(hub, candidate: Variant = null, message: String = "", slot: Str
  var draft=original.duplicate() if candidate==null else candidate.duplicate()
  var data=Prep.preview(app.party,id,draft)
  var changed=draft!=original
- hub.show_sheet("隊伍整備")
- hub.modal_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- hub.modal_sheet.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
- hub.use_equipment_viewport()
- for child in hub.modal_body.get_children():
-  hub.modal_body.remove_child(child);child.queue_free()
- var frame=Control.new();frame.size_flags_vertical=Control.SIZE_EXPAND_FILL;hub.modal_body.add_child(frame)
- var canvas=Control.new();canvas.name="EquipmentCanvas";canvas.size=Vector2(1280,720);frame.add_child(canvas)
- # Keep the landscape header and parchment edge-to-edge at any window aspect.
- var header_plate=backdrop_strip(frame,Rect2(0,0,1672,181))
- var paper_plate=backdrop_strip(frame,Rect2(0,181,1672,760))
- frame.move_child(canvas,-1)
- preparation_header(hub,frame,frame,"equipment",false)
- var roster=HBoxContainer.new();roster.position=Vector2(146,52);roster.add_theme_constant_override("separation",5);canvas.add_child(roster)
- for actor in Catalog.roster():
-  var b=button(roster,"",func():app.party_selected=actor.id;show(hub),actor.id==id)
-  b.name="Actor_"+actor.id;b.custom_minimum_size=Vector2(129,80);b.tooltip_text=actor.name;b.accessibility_name=actor.name
-  Backplate.place(b,Rect2(2,0,125,57),Backplate.roster_texture())
-  preload("res://ui/equipment_art.gd").image(b,preload("res://ui/equipment_art.gd").face(Catalog.player(actor.id,Vector3i.ZERO)),Rect2(2,0,125,57))
-  if actor.id==id:
-   var selected_style=flat(Color("8c927c22"));selected_style.set_border_width_all(2);selected_style.border_color=Color("a2aa85");b.add_theme_stylebox_override("normal",selected_style)
-  light_text(placed_text(b,actor.name,Rect2(0,54,129,25),18))
-  b.get_child(-1).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- var stage=Control.new();stage.position=Vector2(0,138);stage.size=Vector2(718,582);stage.clip_contents=true;canvas.add_child(stage)
- var hero_rect=Rect2(85,0,570,582)
- var hero_texture=preload("res://ui/equipment_art.gd").character_art(id)
- if hero_texture==null:
-  var source=load("res://assets/portraits/%s.png" % id)
-  var texture=AtlasTexture.new();texture.atlas=source
-  var bounds=source.get_image().get_used_rect();texture.region=Rect2(bounds.position,Vector2(bounds.size.x,bounds.size.y*.73))
-  hero_texture=texture
- var picture=preload("res://ui/equipment_art.gd").image(stage,hero_texture,hero_rect);picture.name="EquipmentPortrait"
+ var layout=actor_canvas(hub,"equipment",func():show(hub))
+ var frame=layout.frame
+ var stage=layout.stage
+ var canvas=layout.canvas
  for key in Slots:
   var item_id=str(draft.get(key,""))
   var pos={"weapon":Vector2(105,155),"armor":Vector2(538,78),"accessory":Vector2(538,309)}[key]
@@ -208,6 +180,50 @@ static func show(hub, candidate: Variant = null, message: String = "", slot: Str
  apply.name="ApplyEquipment";apply.disabled=not changed or not data.errors.is_empty() or not app.party.error.is_empty()
  var cancel=button(actions,"取消換裝",func():show(hub,null,"",slot));cancel.name="CancelEquipment";cancel.visible=changed;skin_action(cancel)
 
+ var fit_details=func():
+  var zoom=minf(frame.size.x/1280.0,frame.size.y/720.0)
+  if zoom<=0:return
+  var space=frame.size/zoom-Vector2(1280,720)
+  actions.position.y=653+space.y
+  comparison.position.y=580+space.y
+  divider.size.y=574+space.y
+ frame.resized.connect(fit_details);fit_details.call_deferred()
+
+static func actor_canvas(hub, active: String, on_select: Callable) -> Dictionary:
+ var app=hub.app
+ var id=app.party_selected
+ hub.show_sheet("隊伍整備")
+ hub.modal_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ hub.modal_sheet.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+ hub.use_equipment_viewport()
+ for child in hub.modal_body.get_children():
+  hub.modal_body.remove_child(child);child.queue_free()
+ var frame=Control.new();frame.size_flags_vertical=Control.SIZE_EXPAND_FILL;hub.modal_body.add_child(frame)
+ var canvas=Control.new();canvas.name="EquipmentCanvas";canvas.size=Vector2(1280,720);frame.add_child(canvas)
+ # Keep the landscape header and parchment edge-to-edge at any window aspect.
+ var header_plate=backdrop_strip(frame,Rect2(0,0,1672,181))
+ var paper_plate=backdrop_strip(frame,Rect2(0,181,1672,760))
+ frame.move_child(canvas,-1)
+ preparation_header(hub,frame,frame,active,false)
+ var roster=HBoxContainer.new();roster.position=Vector2(146,52);roster.add_theme_constant_override("separation",5);canvas.add_child(roster)
+ for actor in Catalog.roster():
+  var b=button(roster,"",func():app.party_selected=actor.id;on_select.call(),actor.id==id)
+  b.name="Actor_"+actor.id;b.custom_minimum_size=Vector2(129,80);b.tooltip_text=actor.name;b.accessibility_name=actor.name
+  Backplate.place(b,Rect2(2,0,125,57),Backplate.roster_texture())
+  preload("res://ui/equipment_art.gd").image(b,preload("res://ui/equipment_art.gd").face(Catalog.player(actor.id,Vector3i.ZERO)),Rect2(2,0,125,57))
+  if actor.id==id:
+   var selected_style=flat(Color("8c927c22"));selected_style.set_border_width_all(2);selected_style.border_color=Color("a2aa85");b.add_theme_stylebox_override("normal",selected_style)
+  light_text(placed_text(b,actor.name,Rect2(0,54,129,25),18))
+  b.get_child(-1).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ var stage=Control.new();stage.position=Vector2(0,138);stage.size=Vector2(718,582);stage.clip_contents=true;canvas.add_child(stage)
+ var hero_rect=Rect2(85,0,570,582)
+ var hero_texture=preload("res://ui/equipment_art.gd").character_art(id)
+ if hero_texture==null:
+  var source=load("res://assets/portraits/%s.png" % id)
+  var texture=AtlasTexture.new();texture.atlas=source
+  var bounds=source.get_image().get_used_rect();texture.region=Rect2(bounds.position,Vector2(bounds.size.x,bounds.size.y*.73))
+  hero_texture=texture
+ var picture=preload("res://ui/equipment_art.gd").image(stage,hero_texture,hero_rect);picture.name="EquipmentPortrait"
  var fit=func():
   var zoom=minf(frame.size.x/1280.0,frame.size.y/720.0)
   if zoom<=0:return
@@ -218,10 +234,8 @@ static func show(hub, candidate: Variant = null, message: String = "", slot: Str
   paper_plate.position.y=header_plate.size.y
   paper_plate.size=Vector2(frame.size.x,frame.size.y-header_plate.size.y)
   stage.position.y=138+space.y
-  actions.position.y=653+space.y
-  comparison.position.y=580+space.y
-  divider.size.y=574+space.y
  frame.resized.connect(fit);fit.call_deferred()
+ return {"canvas":canvas,"stage":stage,"frame":frame}
 
 static func backdrop_strip(frame: Control, region: Rect2) -> TextureRect:
  var source=AtlasTexture.new()

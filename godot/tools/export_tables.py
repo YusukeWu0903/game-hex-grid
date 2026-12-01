@@ -12,6 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 SCHEMA = {
+    '地圖連接':['id','名稱','關卡','出發地圖','入口Q','入口R','抵達地圖','出口Q','出口R','動作','轉移時點'],
+    '聲音':['id','名稱','類型','資源路徑','音量修正dB'],
     '戰鬥規則':['id','命中下限（%）','命中上限（%）','暴擊下限（%）','暴擊上限（%）','暴擊傷害倍率'],
     '地形規則':['id','移動成本'],
     '職業戰術':['id','普攻名稱','敵方策略','敵方立繪'],
@@ -19,7 +21,7 @@ SCHEMA = {
     '城鎮情報': ['id','名稱','區段ID','關卡ID'],
     '戰役任務': ['id', '名稱', '地圖ID', '勝利條件', '前置關卡', '出戰上限', '敵人ID', '敵軍等級', '目標期限（回合）', '寶箱座標', '寶物ID', 'q', 'r', '抵達角色ID', '首通物品ID', '首通數量', '任務情報','候選角色','必出角色','保護角色','敗北條件','目標半徑','難度'],
     '戰役據點':['id','模型','世界X','世界Z','連接據點'],
-    '劇情區段': ['id','名稱','說明'],
+    '劇情區段': ['id','名稱','說明','配樂代號（空白延續）'],
     '關卡流程': ['id','名稱','地圖ID','寶箱座標','寶物ID','出戰上限'],
     '劇情事件': ['id','關卡ID','觸發','回合','角色ID','q','r','半徑','區段ID'],
     '劇情台詞': ['id','區段ID','順序','說話者','立繪','位置','台詞'],
@@ -92,6 +94,8 @@ def compile_tables(tables):
     d['campaign'] = {}
     d['landmarks'] = {}
     d['town_intel'] = {}
+    d['audio'] = {}
+    d['map_links'] = {}
     levels = {}
     skills = {}
     tactics = {}
@@ -115,7 +119,33 @@ def compile_tables(tables):
                 loc[sheet,id] = row
             if '名稱' in v and (not isinstance(v['名稱'],str) or not v['名稱'].strip()): fail(sheet,row,'名稱不可空白')
             n = lambda key,lo=0,hi=999: number(v[key],sheet,row,lo,hi)
-            if sheet=='戰鬥規則':
+            if sheet=='地圖連接':
+                if v['動作']!='休息' or v['轉移時點']!='下次我方回合開始': fail(sheet,row,'未知轉移規則')
+                level=identity(v['關卡'],sheet,row)
+                endpoints=[]
+                for label,q,r in [('出發地圖','入口Q','入口R'),('抵達地圖','出口Q','出口R')]:
+                    map_id=identity(v[label],sheet,row)
+                    path=Path(__file__).resolve().parents[1]/'data/maps'/(map_id+'.json')
+                    if not path.is_file(): fail(sheet,row,'找不到地圖 '+map_id)
+                    terrain=json.loads(path.read_text(encoding='utf8'))
+                    x,y=n(q,-24,24),n(r,-24,24)
+                    key=f'{x},{y},{-x-y}'
+                    tile=terrain['terrains'].get(key,None if terrain.get('explicitFootprint') else 'PLAIN')
+                    if max(abs(x),abs(y),abs(x+y))>terrain['radius'] or tile in [None,'WATER','MOUNTAIN']: fail(sheet,row,'洞口必須位於可走格 '+key)
+                    endpoints.append((map_id,key))
+                (source,entry),(dest,exit_cell)=endpoints
+                links=d['map_links'].setdefault(level,{}).setdefault(source,{})
+                if entry in links: fail(sheet,row,'入口座標重複')
+                links[entry]={'name':v['名稱'],'map':dest,'cell':exit_cell}
+            elif sheet=='聲音':
+                kind=v['類型']
+                path=v['資源路徑']
+                ext={'music':'ogg','sfx':'wav'}.get(kind)
+                if not ext or not isinstance(path,str) or not re.fullmatch(fr'res://assets/audio/{kind}/[a-z0-9_]+[.]{ext}',path):
+                    fail(sheet,row,'音訊類型或路徑錯誤')
+                if not (Path(__file__).resolve().parents[1]/path[6:]).is_file(): fail(sheet,row,'找不到音檔')
+                d['audio'][id]={'kind':kind,'path':path,'gain_db':n('音量修正dB',-60,0)}
+            elif sheet=='戰鬥規則':
                 if id!='standard': fail(sheet,row,'戰鬥規則 ID 應為 standard')
                 rules=dict(hit_min=n('命中下限（%）',0,100),hit_max=n('命中上限（%）',0,100),crit_min=n('暴擊下限（%）',0,100),crit_max=n('暴擊上限（%）',0,100),crit_multiplier=number(v['暴擊傷害倍率'],sheet,row,1,10,False))
                 if rules['hit_min']>rules['hit_max'] or rules['crit_min']>rules['crit_max']: fail(sheet,row,'下限不可大於上限')
@@ -162,7 +192,9 @@ def compile_tables(tables):
                     d['campaign'][id][key]=v[col].split(',') if v[col] else []
             elif sheet=='劇情區段':
                 if not isinstance(v['說明'],str): fail(sheet,row,'說明須為文字')
-                d['dialogue_sections'][id]={'name':v['名稱'],'description':v['說明']}
+                music=v['配樂代號（空白延續）']
+                if music not in ('','silent') and d['audio'].get(music,{}).get('kind')!='music':fail(sheet,row,'配樂代號無效')
+                d['dialogue_sections'][id]={'name':v['名稱'],'description':v['說明'],'music':music}
             elif sheet=='關卡流程':
                 mid=identity(v['地圖ID'],sheet,row)
                 map_path=Path(__file__).resolve().parents[1]/'data/maps'/f'{mid}.json'
@@ -182,7 +214,7 @@ def compile_tables(tables):
                 if portrait:
                     identity(portrait,sheet,row)
                     if portrait not in d['character_art'] and not (Path(__file__).resolve().parents[1]/'assets/portraits'/f'{portrait}.png').is_file(): fail(sheet,row,'找不到已採用立繪：'+portrait)
-                d['dialogues'].setdefault(sid,[]).append(dict(id=id,order=n('順序',1,999),speaker=v['說話者'],portrait=portrait,side=v['位置'],text=v['台詞']))
+                d['dialogues'].setdefault(sid,[]).append(dict(id=id,section=sid,order=n('順序',1,999),speaker=v['說話者'],portrait=portrait,side=v['位置'],text=v['台詞']))
             elif sheet=='成長':
                 d['progression']['growth'][id] = {field:n(key,0,1000) for field,key in zip(['max_hp','max_mp','attack_bonus','magic_bonus','defense','resistance'],SCHEMA[sheet][1:])}
             elif sheet=='等級':
@@ -219,6 +251,7 @@ def compile_tables(tables):
         if value not in collection: fail(s,r,'未知引用：'+str(value))
     if 'combat_rules' not in d: raise TableError('缺少戰鬥規則 standard')
     if set(tactics)!=set(d['jobs']): raise TableError('職業戰術須涵蓋每個職業')
+    if set(d['map_links'])-set(d['campaign']): raise TableError('地圖連接引用未知關卡')
     if set(d['character_art'])!={actor['id'] for actor in d['roster']}: raise TableError('角色美術須涵蓋每名角色')
     if not {'PLAIN','FOREST','SWAMP','HILLS','MOUNTAIN','WATER'}<=set(d['terrain_costs']): raise TableError('地形規則缺少內建地形')
     for id,job in d['jobs'].items():

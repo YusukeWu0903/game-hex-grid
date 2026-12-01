@@ -119,7 +119,8 @@ func run() -> void:
 	var prefs = Preferences.new(output.path_join("test-settings.json"))
 	prefs.values = {"sound":false,"reduced_motion":true,"cinematics":false,"volume":35}
 	check(prefs.save().is_empty(),"preferences save")
-	check(Preferences.new(prefs.path).values == prefs.values,"preferences persist across instances")
+	var expected=Preferences.DEFAULTS.duplicate(); expected.merge(prefs.values,true)
+	check(Preferences.new(prefs.path).values == expected,"preferences persist with defaults for legacy missing audio channels")
 	var app = load("res://scenes/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
