@@ -46,7 +46,7 @@ func run() -> void:
 	await capture("level-editor")
 	app.begin_deployment(level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	check(app.battle.get_unit("player_mage_01").level==2 and app.battle.get_unit("enemy_0").level==5,"UI deployment applies party and enemy levels")
 	app.save_battle()
 	check(app.current_notice.contains("已儲存"),"leveled battle saves")

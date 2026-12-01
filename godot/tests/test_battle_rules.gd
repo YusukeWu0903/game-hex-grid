@@ -28,12 +28,12 @@ func _initialize() -> void:
 	e.cell = Vector3i(4,-4,0)
 	check(not Rules.can_attack(p,e,bow), "bow rejects range 4")
 	p.mp = 14
-	var result = Rules.apply_attack(p,e,skill)
+	var result = Rules.apply_attack(p,e,skill,RandomNumberGenerator.new())
 	check(not result.ok and e.hp == 12 and p.mp == 14 and not p.acted, "insufficient MP is side effect free")
 	p.mp = 15
-	result = Rules.apply_attack(p,e,skill)
+	result = Rules.apply_attack(p,e,skill,RandomNumberGenerator.new())
 	check(result.ok and e.hp == 6 and p.mp == 0 and p.acted, "skill pays MP and deals exact damage")
-	check(not Rules.apply_attack(p,e,skill).ok, "cannot act twice")
+	check(not Rules.apply_attack(p,e,skill,RandomNumberGenerator.new()).ok, "cannot act twice")
 	p.acted = false
 	e.cell = Vector3i(1,-1,0)
 	e.faction = "PLAYER"

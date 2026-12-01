@@ -9,12 +9,15 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 func _initialize() -> void:
+	# This fixture verifies fixed HP / kill / presentation transitions.
+	Catalog.data().combat_rules.hit_min=100
+	Catalog.data().combat_rules.crit_max=0
 	call_deferred("run")
 func fixture() -> void:
 	app.level.mapId = "map_tutorial"
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	app.battle.units = [Catalog.player("player_swordsman_01",Vector3i.ZERO),
 		Catalog.enemy("enemy_swordsman_base",0,Vector3i(1,-1,0)),
 		Catalog.enemy("enemy_swordsman_base",1,Vector3i(0,-1,1)),
@@ -76,7 +79,7 @@ func run() -> void:
 	app.show_menu()
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	var clean_units = app.battle.units.duplicate(true)
 	await create_timer(0.4).timeout
 	check(app.mode=="BATTLE" and app.battle.turn==1 and app.battle.units==clean_units,"interrupted normal presentation cannot mutate restarted battle")

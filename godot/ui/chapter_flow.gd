@@ -1,4 +1,5 @@
 extends RefCounted
+const Campaign = preload("res://core/campaign.gd")
 const Story = preload("res://core/story_dialogue.gd")
 const MissionUI = preload("res://ui/mission_ui.gd")
 const Catalog = preload("res://core/catalog.gd")
@@ -7,12 +8,21 @@ const Hex = preload("res://core/hex_rules.gd")
 const Mission = preload("res://core/mission_rules.gd")
 
 static func enabled(level: Dictionary) -> bool:
-	return Catalog.data().get("chapter_rules",{}).has(level.get("levelId",""))
+	return Catalog.data().get("chapter_rules",{}).has(level.get("levelId","")) or Campaign.has(str(level.get("levelId","")))
 
 static func enter(app, config: Dictionary) -> void:
 	if not app.party.pending_ending.is_empty():
 		ending(app)
 		return
+	if Campaign.has(str(config.get("levelId",""))) and not Campaign.unlocked(config.levelId,app.party.campaign):
+		app.notice("請先完成前置關卡。")
+		return
+	if Campaign.has(str(config.get("levelId",""))):
+		var failure = app.party.abandon_campaign()
+		if not failure.is_empty():
+			app.notice(failure)
+			return
+		config = Campaign.level(config.levelId)
 	app.intro_story = Story.fresh()
 	if not enabled(config):
 		MissionUI.open(app,config)
@@ -55,6 +65,7 @@ static func finish_ending(app) -> void:
 	var failure = app.party.finish_ending()
 	if failure.is_empty():
 		app.intro_story = Story.fresh()
+		app.campaign_selected = Campaign.next_id(app.party.campaign)
 		app.show_menu()
 	else:
 		app.busy = false

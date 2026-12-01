@@ -23,6 +23,9 @@ func fixture():
 	check(s.start().is_empty(),"start")
 	return s
 func _initialize() -> void:
+	# This fixture verifies fixed HP / kill / presentation transitions.
+	Catalog.data().combat_rules.hit_min=100
+	Catalog.data().combat_rules.crit_max=0
 	var dir = OS.get_environment("HEX_TACTICS_TEST_DIR")
 	store = Store.new(dir.path_join("progression-library.json"))
 	level = store.levels[1].duplicate(true)
@@ -33,7 +36,7 @@ func _initialize() -> void:
 	check(not P.valid({"unknown":1}) and not P.valid({"player_mage_01":-1}) and not P.valid({"player_mage_01":1.5}),"invalid progress rejected")
 	for job in Catalog.data().jobs:
 		var id = "player_%s_01" % job
-		var base = Catalog.player(id,Vector3i.ZERO)
+		var base = Catalog.enemy("enemy_heavy_guard",0,Vector3i.ZERO) if job=="heavy_guard" else Catalog.player(id,Vector3i.ZERO)
 		var unit = base.duplicate(true)
 		P.apply(unit,1)
 		check(unit.max_hp==base.max_hp and unit.attack_bonus==0,"level one unchanged")

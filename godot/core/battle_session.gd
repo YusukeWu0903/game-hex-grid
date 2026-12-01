@@ -24,6 +24,7 @@ var history: Array = []
 var rng = RandomNumberGenerator.new()
 var battle_id = ""
 var settled = false
+var campaign_reward: Dictionary = {}
 var progression: Dictionary = {}
 var pending_exp: Dictionary = {}
 var experience_results: Dictionary = {}
@@ -78,6 +79,7 @@ func prepare(new_map: Dictionary, roster_ids: Array, enemy_ids: Array, config: D
 	rng.randomize()
 	battle_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	settled = false
+	campaign_reward = {}
 	progression = {}
 	pending_exp = {}
 	experience_results = {}
@@ -157,10 +159,26 @@ func move_unit(id: String, to: Vector3i) -> Array[Vector3i]:
 	if path.is_empty():
 		return path
 	var unit = get_unit(id)
+	unit.move_origin=[unit.cell.x,unit.cell.y,unit.cell.z]
 	unit.cell = to
 	unit.moved = true
 	check_mission()
 	return path
+
+func can_undo_move(id: String) -> bool:
+	if not can_control(id):return false
+	var unit=get_unit(id)
+	if not unit.moved or not unit.has("move_origin"):return false
+	var p=unit.move_origin
+	var origin=Vector3i(int(p[0]),int(p[1]),int(p[2]))
+	return Hex.terrain_cost(map,origin)>=0 and Rules.unit_at(units,origin).is_empty()
+
+func undo_move(id: String) -> bool:
+	if not can_undo_move(id):return false
+	var unit=get_unit(id);var p=unit.move_origin
+	unit.cell=Vector3i(int(p[0]),int(p[1]),int(p[2]))
+	unit.moved=false;unit.erase("move_origin");revision+=1
+	return true
 
 func attack(id: String, target_id: String, skill: bool) -> Dictionary:
 	if not can_control(id):
@@ -201,7 +219,7 @@ func enemy_plan(id: String) -> Dictionary:
 	if phase != "ENEMY" or unit.is_empty() or unit.faction != "ENEMY":
 		return {"path":[], "target_id":"", "cost":0}
 	var skill_action = Catalog.action(unit,true)
-	var use_skill = unit.job=="mage" and unit.mp>=skill_action.mp_cost
+	var use_skill = Catalog.data().jobs[unit.job].ai_policy=="prefer_skill" and unit.mp>=skill_action.mp_cost
 	var plan = Rules.plan_ai(map,unit,units,Catalog.action(unit,use_skill))
 	plan.skill = use_skill
 	return plan
@@ -220,7 +238,7 @@ func commit_enemy(id: String, plan: Dictionary) -> Dictionary:
 		unit.cell = destination
 	var target = get_unit(str(plan.target_id))
 	var hit = resolve_attack(unit,target,Catalog.action(unit,bool(plan.get("skill",false))))
-	if not hit.ok and unit.job=="knight" and unit.mp>=Catalog.action(unit,true).mp_cost:
+	if not hit.ok and Catalog.data().jobs[unit.job].ai_policy=="guard_on_miss" and unit.mp>=Catalog.action(unit,true).mp_cost:
 		unit.guard = int(Catalog.action(unit,true).get("guard",3))
 		unit.mp -= int(Catalog.action(unit,true).mp_cost)
 	unit.acted = true
@@ -238,6 +256,7 @@ func next_round() -> bool:
 	for unit in units:
 		unit.acted = false
 		unit.moved = false
+		unit.erase("move_origin")
 		if unit.faction=="PLAYER": unit.guard = 0
 	phase = "PLAYER"
 	capture_round()
@@ -254,14 +273,15 @@ func resolve_attack(actor: Dictionary, target: Dictionary, action: Dictionary) -
 	var victims = [target]
 	if int(action.get("radius",0))>0:
 		victims = units.filter(func(u): return u.faction!=actor.faction and u.hp>0 and Hex.distance(u.cell,target.cell)<=int(action.radius))
-	var primary = Rules.apply_attack(actor,target,action)
+	var primary = Rules.apply_attack(actor,target,action,rng)
 	if not primary.ok: return primary
-	primary.hits = [{"id":target.id,"cell":target.cell,"damage":primary.damage}]
+	primary.hits = [{"id":target.id,"cell":target.cell,"damage":primary.damage,"landed":primary.landed,"critical":primary.critical}]
 	for other in victims:
 		if other.id==target.id: continue
-		var damage = Rules.damage_for(actor,other,action)
-		other.hp = maxi(0,other.hp-damage)
-		primary.hits.append({"id":other.id,"cell":other.cell,"damage":damage})
+		var splash = Rules.roll_damage(actor,other,action,rng)
+		splash.id=other.id
+		splash.cell=other.cell
+		primary.hits.append(splash)
 	if actor.faction=="PLAYER":
 		for victim in victims:
 			if victim.hp<=0 and not defeated_ids.has(victim.id):
@@ -299,7 +319,7 @@ func open_chest(id: String, cell: Vector3i) -> bool:
 	var key = Hex.key(cell)
 	if not can_control(id) or opened_chests.has(key) or not map.get("chests",{}).has(key): return false
 	var actor = get_unit(id)
-	if Hex.distance(actor.cell,cell)>1: return false
+	if actor.cell!=cell: return false
 	var definition = Catalog.data().chest_tables.get(map.chests[key],{})
 	if definition.is_empty(): return false
 	opened_chests[key] = true
@@ -379,6 +399,7 @@ func import_rpg(value: Dictionary) -> void:
 			for field in ["hp","max_hp","mp","max_mp","movement","attack_bonus","magic_bonus","defense","resistance","guard"]:
 				if unit.has(field): unit[field] = int(unit[field])
 	settled = false
+	campaign_reward = {}
 	if history.is_empty(): capture_round()
 
 func check_mission(round_end: bool = false) -> bool:

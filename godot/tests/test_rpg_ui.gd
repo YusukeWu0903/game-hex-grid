@@ -11,6 +11,9 @@ func check(ok: bool, message: String) -> void:
 		failures+=1
 		push_error(message)
 func _initialize() -> void:
+	# This fixture verifies fixed HP / kill / presentation transitions.
+	Catalog.data().combat_rules.hit_min=100
+	Catalog.data().combat_rules.crit_max=0
 	root.size=Vector2i(1440,900)
 	call_deferred("run")
 func click(at: Vector2) -> void:
@@ -22,7 +25,7 @@ func click(at: Vector2) -> void:
 		root.push_input(event,true)
 		await process_frame
 func find_button(node: Node,title: String) -> Button:
-	if node is Button and node.text==title:return node
+	if node is Button and (node.text==title or node.accessibility_name==title) and node.is_visible_in_tree():return node
 	for child in node.get_children():
 		var found=find_button(child,title)
 		if found!=null:return found
@@ -30,7 +33,7 @@ func find_button(node: Node,title: String) -> Button:
 func press(title: String) -> void:
 	await process_frame
 	await process_frame
-	var button=find_button(app.sidebar,title)
+	var button=find_button(app,title)
 	check(button!=null,"button "+title)
 	if button==null:return
 	var parent=button.get_parent()
@@ -52,7 +55,7 @@ func run() -> void:
 	var initial_potions=int(app.party.inventory.potion)
 	app.begin_deployment(app.store.levels[1])
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	await create_timer(0.9).timeout
 	check(app.battle.units.size()==9,"five players and four enemies deployed")
 	await capture("rpg-01-expedition")
@@ -67,12 +70,23 @@ func run() -> void:
 	app.select_unit("player_swordsman_01")
 	await create_timer(0.9).timeout
 	await capture("rpg-02-utility-ring")
-	await click(app.radial_actions.utility_buttons.ITEM.get_global_rect().get_center())
+	app.battle.inventory.elixir=1
+	app.battle.inventory.ether=1
+	await click(app.radial_actions.buttons.ITEM.get_global_rect().get_center())
 	check(app.action_mode=="ITEM","bottle icon enters item mode")
+	check(app.battle_hud.modal.visible and app.battle_hud.modal_kind=="items","item icon opens list directly")
+	var expected={"potion":"HP +8","ether":"MP +10","elixir":"HP +12  ·  MP +10"}
+	for id in expected:
+		var card=app.battle_hud.modal.find_child("BattleItem_"+id,true,false)
+		var tag=card.get_node("RecoveryTag")
+		check(tag.is_visible_in_tree() and tag.text==expected[id] and tag.get_theme_color("font_color")==Color.WHITE,"white recovery tag "+id)
+		check(card.tooltip_text.contains(expected[id]) and card.get_global_rect().encloses(tag.get_global_rect()),"tooltip and tag fit "+id)
+	await capture("battle-item-recovery-tags")
 	await press("治療藥水 ×%d" % initial_potions)
 	await click(app.board.global_position+app.board.position_of(Vector3i.ZERO))
 	check(app.battle.get_unit("player_mage_01").hp==9,"UI item heals selected ally")
 	check(app.battle.inventory.potion==initial_potions-1,"UI item consumes one")
+	await press("戰術指令")
 	await press("回溯到選定回合")
 	await process_frame
 	check(app.confirm_dialog.visible,"rewind asks before discarding future")
@@ -98,20 +112,24 @@ func run() -> void:
 	app.select_unit("player_knight_01")
 	await create_timer(0.9).timeout
 	await click(app.radial_actions.buttons.SKILL.get_global_rect().get_center())
-	check(app.battle.get_unit("player_knight_01").guard==3,"shield skill activates from icon")
+	check(app.action_mode=="SKILL","knight skill opens target selection")
 	app.rewind_battle(1)
 	app.select_unit("player_swordsman_01")
 	await create_timer(0.9).timeout
-	await click(app.radial_actions.utility_buttons.CHEST.get_global_rect().get_center())
-	await click(app.board.global_position+app.board.position_of(Vector3i.ZERO))
-	check(app.battle.opened_chests.has("0,0,0"),"chest icon opens adjacent chest")
+	app.battle.get_unit("player_swordsman_01").cell=Vector3i.ZERO
+	app.select_unit("player_swordsman_01")
+	await process_frame
+	await click(app.radial_actions.buttons.WAIT.get_global_rect().get_center())
+	check(app.battle.opened_chests.has("0,0,0"),"context rest opens standing chest")
 	await capture("rpg-05-opened-chest")
 	app.rewind_battle(1)
 	check(app.battle.opened_chests.is_empty(),"rewind closes chest")
 	app.battle.result="DEFEAT"
 	app.battle.phase="RESULT"
 	app.after_action()
-	check(find_button(app.sidebar,"回溯到選定回合")!=null,"defeat offers rewind")
+	await process_frame
+	await process_frame
+	check(find_button(app,"回溯到選定回合")!=null,"defeat offers rewind")
 	await capture("rpg-06-defeat-rewind")
 	app.rewind_battle(1)
 	check(app.mode=="BATTLE" and app.battle.phase=="PLAYER","defeat rewind resumes play")

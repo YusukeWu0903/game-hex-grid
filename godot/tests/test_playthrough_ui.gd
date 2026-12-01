@@ -82,7 +82,7 @@ func run() -> void:
 		app.level=app.store.default_level(map_id)
 		app.begin_deployment(app.level)
 		app.battle.auto_deploy()
-		app.start_battle()
+		app.phase_banners_enabled=false;app.start_battle()
 		app.reduced_motion=map_id=="map_custom"
 		var commands=0
 		while app.mode=="BATTLE" and commands<90 and failures==0:

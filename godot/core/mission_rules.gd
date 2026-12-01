@@ -54,6 +54,8 @@ static func validate(level: Dictionary, map: Dictionary = {}) -> Array[String]:
 			if not integer(level.get("surviveTurns",0),1,9999): errors.append("存活回合必須為 1–9999。")
 			elif int(level.get("turnLimit",0))>0 and int(level.turnLimit)<int(level.surviveTurns): errors.append("回合上限不能早於存活目標。")
 		"REACH":
+			if level.has("goalUnitId") and (not pool.has(level.goalUnitId) or not required(level).has(level.goalUnitId)):
+				errors.append("指定抵達角色必須在必出／保護名單內。")
 			var cell = level.get("goalCell",[])
 			if not cell is Array or cell.size()!=3:
 				errors.append("抵達區域需要三個立方體座標。")
@@ -81,6 +83,8 @@ static func evaluate(level: Dictionary, units: Array, turn: int, defeated: Dicti
 	if players.is_empty(): return {"result":"DEFEAT","reason":"我方全軍覆沒。"}
 	for id in level.get("protectedIds",[]):
 		if players.filter(func(u): return u.id==id).is_empty(): return {"result":"DEFEAT","reason":"保護對象已倒下："+Catalog.player(id,Vector3i.ZERO).name}
+	if not round_end: return {"result":"","reason":""}
+	var deadline = int(level.get("turnLimit",0))
 	var victory = false
 	match level.get("winCondition","ANNIHILATION"):
 		"CHEST_AND_ALL": victory = enemies.is_empty() and opened.has(level.get("requiredChest","")) and int(loot.get(level.get("requiredTreasure",""),0))>0
@@ -91,9 +95,9 @@ static func evaluate(level: Dictionary, units: Array, turn: int, defeated: Dicti
 			var c = level.get("goalCell",[0,0,0])
 			var center = Vector3i(int(c[0]),int(c[1]),int(c[2]))
 			for unit in players:
-				if Hex.distance(unit.cell,center)<=int(level.get("goalRadius",0)): victory = true
-	if victory: return {"result":"VICTORY","reason":victory_text(level)}
-	if round_end and int(level.get("turnLimit",0))>0 and turn>=int(level.turnLimit): return {"result":"DEFEAT","reason":"已達回合上限，尚未完成目標。"}
+				if (not level.has("goalUnitId") or unit.id==level.goalUnitId) and Hex.distance(unit.cell,center)<=int(level.get("goalRadius",0)): victory = true
+	if victory and (deadline==0 or turn<=deadline): return {"result":"VICTORY","reason":victory_text(level)}
+	if deadline>0 and turn>=deadline: return {"result":"DEFEAT","reason":"目標期限已到，本輪結束時尚未達成。"}
 	return {"result":"","reason":""}
 static func victory_text(level: Dictionary) -> String:
 	match level.get("winCondition","ANNIHILATION"):
@@ -104,10 +108,18 @@ static func victory_text(level: Dictionary) -> String:
 			var name = Catalog.data().enemies.get(enemies[index],{}).get("name","未知") if index>=0 and index<enemies.size() else "未指定"
 			return "擊敗第 %d 名 · %s" % [index+1,name]
 		"SURVIVE": return "存活至第 %d 回合結束" % int(level.get("surviveTurns",1))
-		"REACH": return "任一我方抵達 %s（半徑 %d）" % [str(level.get("goalCell",[0,0,0])),int(level.get("goalRadius",0))]
+		"REACH":
+			var goal = level.get("goalCell",[0,0,0])
+			var actor = Catalog.player(level.goalUnitId,Vector3i.ZERO).name if level.has("goalUnitId") else "任一我方"
+			return "%s於輪末抵達 %s（半徑 %d）" % [actor,Hex.coordinate_label(Vector3i(goal[0],goal[1],goal[2])),int(level.get("goalRadius",0))]
 	return "擊敗全部敵軍"
-static func description(level: Dictionary) -> String:
-	var text = "勝利："+victory_text(level)+"\n敗北：我方全滅"
+static func description(level: Dictionary, current_turn: int = 0) -> String:
+	var deadline = int(level.get("turnLimit",0))
+	var text = "勝利："+victory_text(level)
+	if deadline>0:
+		text += "（限 %d 回合）" % deadline
+		if current_turn>0: text += "　剩餘 %d 回合（含本回合）" % maxi(0,deadline-current_turn+1)
+	text += "\n敗北：我方全滅"
 	for id in level.get("protectedIds",[]): text += "／"+Catalog.player(id,Vector3i.ZERO).name+"倒下"
 	if int(level.get("turnLimit",0))>0: text += "／第%d回合結束未完成" % int(level.turnLimit)
 	return text

@@ -24,6 +24,9 @@ func fixture():
 	session.capture_round()
 	return session
 func _initialize() -> void:
+	# This fixture verifies fixed HP / kill / presentation transitions.
+	Catalog.data().combat_rules.hit_min=100
+	Catalog.data().combat_rules.crit_max=0
 	var dir = OS.get_environment("HEX_TACTICS_TEST_DIR")
 	store = Store.new(dir.path_join("rpg-library.json"))
 	level = store.levels[1]
@@ -49,9 +52,12 @@ func _initialize() -> void:
 	check(not s.attack(mage.id,"enemy_0",true).ok,"cannot repeat acted skill")
 	s=fixture()
 	var knight=s.get_unit("player_knight_01")
-	check(s.guard_unit(knight.id),"knight uses shield wall")
-	check(knight.mp==14 and knight.guard==3 and knight.acted,"guard resource and state")
-	check(Rules.damage_for(s.get_unit("enemy_0"),knight,Catalog.action(s.get_unit("enemy_0")))==1,"physical guard mitigates with minimum one")
+	knight.cell=Vector3i.ZERO
+	s.get_unit("enemy_0").cell=Vector3i(2,-2,0)
+	check(s.attack(knight.id,"enemy_0",true).ok,"knight can thrust from two tiles")
+	check(knight.mp==14 and knight.guard==0 and knight.acted,"guard resource and state")
+	var guard=Catalog.enemy("enemy_heavy_guard",0,Vector3i.ZERO)
+	check(guard.defense>knight.defense and guard.movement<knight.movement and Catalog.action(guard,true).effect=="guard","heavy guard holds the defensive role")
 	s.end_player_turn()
 	for unit in s.units: unit.acted=true
 	check(s.next_round() and knight.guard==0,"guard expires at next allied round")
@@ -77,7 +83,10 @@ func _initialize() -> void:
 	s.map.chests={"0,0,0":"wooden"}
 	s.history.clear()
 	s.capture_round()
-	check(s.open_chest(ally.id,Vector3i.ZERO),"adjacent chest opens")
+	check(not s.open_chest(ally.id,Vector3i.ZERO),"adjacent chest rejected")
+	ally.cell=Vector3i.ZERO
+	s.history.clear();s.capture_round()
+	check(s.open_chest(ally.id,Vector3i.ZERO),"standing chest opens")
 	var bag=s.inventory.duplicate(true)
 	var rng_state=s.rng.state
 	check(not s.open_chest(ally.id,Vector3i.ZERO),"chest cannot open twice")
@@ -121,7 +130,7 @@ func _initialize() -> void:
 	check(party.equip("player_knight_01","armor","plate_armor").is_empty(),"valid armor saved")
 	var equipped=Catalog.player("player_knight_01",Vector3i.ZERO)
 	Catalog.equip_unit(equipped,party.loadouts.player_knight_01)
-	check(equipped.defense==4,"equipment stats applied")
+	check(equipped.defense==3,"equipment stats applied")
 	var bank=party.inventory.duplicate(true)
 	s.result="DEFEAT";s.phase="RESULT"
 	check(not party.claim(s).is_empty() and party.inventory==bank,"defeat never banks loot")

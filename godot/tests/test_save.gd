@@ -31,6 +31,22 @@ func run() -> void:
 	battle.get_unit(level.playerIds[1]).acted = true
 	battle.turn = 7
 	var payload = Saves.snapshot(battle,level)
+	var legacy = payload.duplicate(true)
+	legacy.version=2
+	var frames=[legacy.units]
+	for state in legacy.rpg.history: frames.append(state.units)
+	for frame in frames:
+		for u in frame:
+			if u.job=="heavy_guard":
+				u.job="swordsman"
+				u.movement=3
+				u.defense-=4
+	var migrated=Saves.validate(JSON.parse_string(JSON.stringify(legacy)))
+	check(migrated.ok,"old heavy guard and rewind frames validate")
+	if migrated.ok:
+		var old_session=Session.new()
+		Saves.restore(old_session,migrated)
+		check(old_session.rewind_to(1) and old_session.get_unit("enemy_2").job=="heavy_guard","rewind uses migrated class")
 	var snapshot = payload.duplicate(true)
 	check(Saves.validate(payload).ok,"valid in-progress save")
 	check(payload == snapshot,"validation does not mutate payload")
@@ -110,7 +126,7 @@ func run() -> void:
 	app.level = level
 	app.begin_deployment(level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	app.battle.turn = 9
 	app.battle.get_unit(level.playerIds[0]).mp = 5
 	app.save_battle()

@@ -5,6 +5,8 @@ const Catalog = preload("res://core/catalog.gd")
 var actor: Dictionary = {}
 var target: Dictionary = {}
 var action: Dictionary = {}
+var landed = true
+var critical = false
 var damage = 0
 var target_hp = 0
 var elapsed = 0.0
@@ -36,11 +38,13 @@ func _ready() -> void:
 	skip_button.focus_previous = skip_button.get_path_to(self)
 	hide()
 
-func begin(attacker: Dictionary, defender: Dictionary, move: Dictionary, hit_damage: int, remaining_hp: int, reduce_motion: bool) -> void:
+func begin(attacker: Dictionary, defender: Dictionary, move: Dictionary, hit_damage: int, remaining_hp: int, reduce_motion: bool, did_land: bool=true, was_critical: bool=false) -> void:
 	actor = attacker.duplicate(true)
 	target = defender.duplicate(true)
 	action = move.duplicate(true)
 	damage = hit_damage
+	landed = did_land
+	critical = was_critical
 	target_hp = remaining_hp
 	elapsed = 0.0
 	reduced = reduce_motion
@@ -103,7 +107,7 @@ func silhouette(unit: Dictionary, base: Vector2, facing: float, attack_offset: f
 	var color = Color("#76bbd0") if unit.faction == "PLAYER" else Color("#ce838b")
 	var shadow = Color("#111e2b") if unit.faction == "PLAYER" else Color("#2b1721")
 	var dark = color.darkened(0.65)
-	var flash = hit and impacted and not reduced and elapsed < 1.38
+	var flash = landed and hit and impacted and not reduced and elapsed < 1.38
 	if flash:
 		color = Color("#f5e6cc")
 	var alpha = 1.0
@@ -118,7 +122,9 @@ func silhouette(unit: Dictionary, base: Vector2, facing: float, attack_offset: f
 	var shared_portraits = {"player_archer_02":"player_archer_01","player_mage_02":"player_mage_01","player_knight_02":"player_knight_01"}
 	portrait_id = shared_portraits.get(portrait_id,portrait_id)
 	var path = "res://assets/portraits/%s.png" % portrait_id
-	if not ResourceLoader.exists(path):
+	if unit.faction=="ENEMY":
+		path = "res://assets/portraits/%s.png" % Catalog.data().jobs[unit.job].enemy_portrait
+	elif not ResourceLoader.exists(path):
 		path = "res://assets/portraits/%s_%s.png" % [unit.job,str(unit.faction).to_lower()]
 	if not portrait_cache.has(path):
 		portrait_cache[path] = load(path) if ResourceLoader.exists(path) else null
@@ -224,7 +230,7 @@ func _draw() -> void:
 	if not reduced:
 		lunge = 85.0*clampf((elapsed-0.78)/0.42,0,1)*(1.0-clampf((elapsed-1.40)/0.35,0,1))
 	var shake = 0.0
-	if not reduced and impacted and elapsed < 1.65:
+	if landed and not reduced and impacted and elapsed < 1.65:
 		shake = sin(elapsed*90.0)*12*(1.0-clampf((elapsed-1.2)/0.45,0,1))
 	# Each portrait helper resets transforms, so restore the stage transform between calls.
 	var left_pos = Vector2(365-enter,665)
@@ -245,20 +251,20 @@ func _draw() -> void:
 			var x = lerpf(470 if side>0 else 970,at.x,t)
 			draw_circle(Vector2(x,415),22 if not impacted else 48,Color(0.95,0.45,0.12,0.65))
 			draw_circle(Vector2(x,415),12,Color("#ffe0a0"))
-			if impacted: draw_arc(at,70+30*sin(elapsed*12),0,TAU,40,effect_color,3,true)
+			if impacted and landed: draw_arc(at,70+30*sin(elapsed*12),0,TAU,40,effect_color,3,true)
 		elif actor.job == "archer" and elapsed < 1.25:
 			var t = clampf((elapsed-0.95)/0.3,0,1)
 			var x = lerpf(470 if side>0 else 970,at.x,t)
 			draw_line(Vector2(x-side*100,415),Vector2(x,415),effect_color,4,true)
 			poly([Vector2(x,415),Vector2(x-side*17,408),Vector2(x-side*17,422)],effect_color)
-		elif impacted:
+		elif impacted and landed:
 			draw_line(at+Vector2(-65,-90),at+Vector2(65,85),effect_color,8,true)
 			draw_line(at+Vector2(-40,60),at+Vector2(45,-60),effect_color,4,true)
 			if int(action.mp_cost)>0:
 				draw_arc(at,95,0,TAU,50,effect_color,3,true)
 	if impacted:
 		var at = Vector2(1015 if target.faction == "ENEMY" else 305,245)
-		write_text(at,"−%d" % damage,52,Color("#ffe1ad"))
+		write_text(at,preload("res://core/battle_rules.gd").impact_text(damage,landed,critical),52,Color("#ffe1ad"))
 		if target_hp == 0:
 			write_text(at+Vector2(-4,42),"擊倒",25,Color("#f4b0ab"))
 	unit_panel(player,Vector2(160,735),player.id==target.id)

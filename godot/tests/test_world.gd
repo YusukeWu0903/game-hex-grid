@@ -32,6 +32,25 @@ func _initialize() -> void:
 	check(Hex.validate_map(map).is_empty(),"shrink removes all out-of-bounds data")
 	map = editor.undo(map)
 	check(map.radius==4,"undo resize")
+	var strip = {"mapId":"trail","name":"trail","radius":12,"explicitFootprint":true,"terrains":{"0,0,0":"PLAIN","1,-1,0":"FOREST","2,-2,0":"PLAIN"},"spawnPoints":{}}
+	check(Hex.map_cells(strip).size()==3 and Hex.search(strip,Vector3i.ZERO,20).costs.size()==3,"sparse footprint limits pathfinding")
+	editor.paint(strip,Vector3i.ZERO,"PLAIN",2,false)
+	check(strip.terrains.size()==3 and Hex.terrain_cost(strip,Vector3i(0,1,-1))<0,"brush preserves footprint and plains")
+	check(Generator.diagnose(strip).errors.is_empty(),"connected strip accepted")
+	var valley = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/map_lynn_valley.json"))
+	check(Generator.diagnose(valley).errors.is_empty(),"valley connectivity and terrain clusters")
+	var bank_blocked = {}
+	var woods_blocked = {}
+	for c in Hex.map_cells(valley):
+		if c.x + floori(c.z/2.0)==0:
+			if c.z<=0: bank_blocked[Hex.key(c)]=true
+			if c.z>=5: woods_blocked[Hex.key(c)]=true
+	var start_cell = Vector3i(-12,12,0)
+	var exit_key = "13,-13,0"
+	var forest_cost = Hex.search(valley,start_cell,100,bank_blocked).costs.get(exit_key,-1)
+	var bank_cost = Hex.search(valley,start_cell,100,woods_blocked).costs.get(exit_key,-1)
+	check(bank_cost>=25 and forest_cost>bank_cost,"both crossings lead to exit and forest costs more")
+	print("Valley route costs: bank %d, forest %d" % [bank_cost,forest_cost])
 	var blank = {"mapId":"blank","name":"blank","radius":4,"terrains":{},"spawnPoints":{}}
 	editor.paint(blank,Vector3i.ZERO,"FOREST",0,true)
 	check(blank.terrains.size()==61,"flood fill")

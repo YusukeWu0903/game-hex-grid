@@ -24,13 +24,49 @@ class Tables(unittest.TestCase):
   self.rows['劇情台詞'][0][1][6]='測試新台詞'
   self.rows['劇情台詞'].reverse()
   self.assertEqual(m.compile_tables(self.rows)['dialogues']['border_start'][0]['text'],'測試新台詞')
+ def test_campaign_validation(self):
+  self.assertEqual(list(m.compile_tables(self.rows)['campaign']),['campaign_rally','campaign_treasure','campaign_retreat','campaign_lynn'])
+  for row,col,value in [(0,4,'campaign_retreat'),(0,6,'missing_enemy'),(0,7,'21,1,1'),(2,13,'missing_actor'),(2,11,24),(1,9,'1,1,-2'),(0,15,-1),(0,14,'missing_reward')]:
+   data=copy.deepcopy(self.rows);data['戰役任務'][row][1][col]=value
+   with self.assertRaises(m.TableError):m.compile_tables(data)
+  data=copy.deepcopy(self.rows);data['劇情事件']=[r for r in data['劇情事件'] if r[1][1]!='campaign_rally']
+  with self.assertRaises(m.TableError):m.compile_tables(data)
+ def test_campaign_party_and_landmarks(self):
+  for sheet,row,col,value in [('戰役任務',0,17,'missing'),('戰役任務',0,18,'missing'),('戰役任務',0,19,'missing'),('戰役任務',0,20,'unknown'),('戰役任務',0,21,8),('戰役據點',0,4,'missing')]:
+   rows=copy.deepcopy(self.rows);rows[sheet][row][1][col]=value
+   with self.assertRaises(m.TableError):m.compile_tables(rows)
+ def test_campaign_deadline_and_difficulty(self):
+  self.assertEqual(m.compile_tables(self.rows)['campaign']['campaign_rally']['turn_limit'],0)
+  for field,value in [('目標期限（回合）',0),('目標期限（回合）',2.5),('難度','未知')]:
+   rows=copy.deepcopy(self.rows)
+   rows['戰役任務'][0][1][m.SCHEMA['戰役任務'].index(field)]=value
+   with self.assertRaisesRegex(m.TableError,'戰役任務 第 '):m.compile_tables(rows)
+  self.rows['戰役任務'][0][1][m.SCHEMA['戰役任務'].index('目標期限（回合）')]=9
+  self.assertEqual(m.compile_tables(self.rows)['campaign']['campaign_rally']['turn_limit'],9)
+ def test_town_intel_references(self):
+  data=m.compile_tables(self.rows)
+  self.assertEqual(len(data['town_intel']),3)
+  for col in (2,3):
+   rows=copy.deepcopy(self.rows);rows['城鎮情報'][0][1][col]='missing'
+   with self.assertRaises(m.TableError):m.compile_tables(rows)
  def setUp(self): self.rows=m.read_xlsx(ROOT/"data/tables/GameData.xlsx")
  def test_export_roundtrip(self):
   result=m.compile_tables(self.rows)
-  self.assertEqual(len(result["jobs"]),4)
+  self.assertEqual(len(result["jobs"]),5)
   self.assertEqual(len(result["roster"]),8)
   self.assertEqual(result["jobs"]["mage"]["skill"]["radius"],1)
-  self.assertEqual(result["jobs"]["knight"]["defense"],2)
+  self.assertGreater(result["jobs"]["knight"]["movement"],result["jobs"]["heavy_guard"]["movement"])
+  self.assertGreater(result["jobs"]["heavy_guard"]["defense"],result["jobs"]["knight"]["defense"])
+  self.assertEqual(result["enemies"]["enemy_heavy_guard"]["job"],"heavy_guard")
+ def test_probability_rules(self):
+  rows=copy.deepcopy(self.rows)
+  rows['裝備'][0][1][-3]=5
+  rows['技能'][0][1][-1]=-3
+  result=m.compile_tables(rows)
+  self.assertEqual(result['equipment'][rows['裝備'][0][1][0]]['accuracy'],5)
+  self.assertEqual(result['jobs']['swordsman']['skill']['critical'],-3)
+  rows['戰鬥規則'][0][1][1]=101
+  with self.assertRaisesRegex(m.TableError,'戰鬥規則'):m.compile_tables(rows)
  def test_edit_changes_export(self):
   self.rows["職業"][2][1][10]=9
   self.assertEqual(m.compile_tables(self.rows)["jobs"]["mage"]["attack_damage"],9)

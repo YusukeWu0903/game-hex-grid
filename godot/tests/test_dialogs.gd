@@ -39,7 +39,7 @@ func run() -> void:
 	app.level.mapId="map_tutorial"
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	var p=app.battle.get_unit("player_swordsman_01")
 	app.select_unit(p.id)
 	app.choose_action("MOVE")

@@ -5,7 +5,7 @@ const Catalog = preload("res://core/catalog.gd")
 const Mission = preload("res://core/mission_rules.gd")
 const Session = preload("res://core/battle_session.gd")
 const Progression = preload("res://core/progression.gd")
-const VERSION = 2
+const VERSION = 3
 const MAX_BYTES = 33554432
 
 static func invalid(message: String) -> Dictionary:
@@ -22,8 +22,28 @@ static func snapshot(session: RefCounted, level: Dictionary) -> Dictionary:
 		"turn":session.turn,"map":session.map.duplicate(true),"level":level.duplicate(true),
 		"allowed_ids":session.allowed_ids.duplicate(),"units":units,"rpg":session.export_rpg()}
 
+# V1/V2 stored derived combat stats in both live units and rewind frames.
+# Change only the old class values; normal validation still checks the result.
+static func migrate_legacy_units(units: Variant, enemies: Array) -> void:
+	if not units is Array: return
+	for unit in units:
+		if not unit is Dictionary or not integer(unit.get("defense",0),0,9999): continue
+		if unit.get("job")=="knight" and unit.get("movement")==2:
+			unit.movement=Catalog.data().jobs.knight.movement
+			unit.defense=int(unit.defense)-2+int(Catalog.data().jobs.knight.defense)
+			if unit.get("guard")==3: unit.guard=0
+		elif unit.get("job")=="swordsman" and unit.get("faction")=="ENEMY" and unit.get("movement")==3:
+			var id = str(unit.get("id",""))
+			var suffix = id.trim_prefix("enemy_")
+			if not suffix.is_valid_int(): continue
+			var index=int(suffix)
+			if index<0 or index>=enemies.size() or enemies[index]!="enemy_heavy_guard": continue
+			unit.job="heavy_guard"
+			unit.movement=Catalog.data().jobs.heavy_guard.movement
+			unit.defense=int(unit.defense)+int(Catalog.data().jobs.heavy_guard.defense)
+
 static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
-	if not value is Dictionary or (value.get("version") != 1 and value.get("version") != VERSION):
+	if not value is Dictionary or not integer(value.get("version"),1,VERSION):
 		return invalid("戰鬥存檔版本不支援。")
 	if value.get("phase") != "PLAYER" or not integer(value.get("turn"),1,999999):
 		return invalid("只能讀取我方回合的有效戰鬥存檔。")
@@ -57,6 +77,13 @@ static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
 			return invalid("存檔關卡無法準備："+"；".join(errors))
 	if not value.get("units") is Array or value.units.is_empty() or value.units.size()>level.playerIds.size()+level.enemyIds.size():
 		return invalid("存檔單位數量無效。")
+	if value.version<VERSION and not shared_static:
+		value=value.duplicate(true)
+		migrate_legacy_units(value.units,level.enemyIds)
+		var legacy_rpg=value.get("rpg",{})
+		if legacy_rpg is Dictionary and legacy_rpg.get("history") is Array:
+			for frame in legacy_rpg.history:
+				if frame is Dictionary: migrate_legacy_units(frame.get("units"),level.enemyIds)
 	var normalized = []
 	var saved_rpg = value.get("rpg",{})
 	if not saved_rpg is Dictionary or not Progression.valid(saved_rpg.get("progression",{})): return invalid("角色經驗資料無效。")
@@ -113,6 +140,16 @@ static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
 		canonical.mp = int(unit.mp)
 		canonical.acted = unit.acted
 		canonical.moved = unit.moved
+		if unit.has("move_origin"):
+			var origin=unit.move_origin
+			if not origin is Array or origin.size()!=3:return invalid("移動原點格式無效。")
+			for n in origin:
+				if not integer(n,-24,24):return invalid("移動原點超界。")
+			var at=Vector3i(int(origin[0]),int(origin[1]),int(origin[2]))
+			if unit.faction!="PLAYER" or not unit.moved or at==cell or Hex.terrain_cost(value.map,at)<0:return invalid("移動原點無效。")
+			if Hex.distance(at,cell)>canonical.movement:return invalid("移動原點超出移動力。")
+			canonical.move_origin=origin.duplicate()
+
 		normalized.append(canonical)
 		if unit.faction == "PLAYER":
 			player_count += 1
@@ -125,7 +162,7 @@ static func validate(value: Variant, shared_static: bool = false) -> Dictionary:
 	if player_count==0 or available_count==0:
 		return invalid("此存檔已結束或不在可操作的我方回合。")
 	var rpg = value.get("rpg",{})
-	if value.version==VERSION:
+	if value.version>=2:
 		var rpg_error = validate_rpg(rpg,value)
 		if not rpg_error.is_empty(): return invalid(rpg_error)
 	if not Mission.evaluate(level,normalized,int(value.turn),rpg.get("defeated_ids",{}),false,rpg.get("opened_chests",{}),rpg.get("pending_loot",{})).result.is_empty():

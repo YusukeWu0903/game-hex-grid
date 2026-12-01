@@ -46,8 +46,11 @@ func run() -> void:
 	app.level.mapId = "map_tutorial"
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	await process_frame
+	check(app.board._get_tooltip(app.board.position_of(Vector3i.ZERO))=="(0, 0)","board tooltip reports hovered q and r")
+	check(app.board._get_tooltip(app.board.minimap_rect().get_center()).is_empty(),"minimap has no tile tooltip")
+	check(app.board._get_tooltip(app.board.position_of(Vector3i(20,-20,0))).is_empty(),"off-map has no tile tooltip")
 	var enemy = app.battle.units.filter(func(u): return u.faction=="ENEMY")[0]
 	await click(app.board.global_position+app.board.position_of(enemy.cell))
 	check(app.inspected_id == enemy.id,"real enemy click opens inspection")

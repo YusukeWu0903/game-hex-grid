@@ -34,7 +34,7 @@ func round_end(session) -> void:
 func _initialize() -> void:
 	store = Store.new(OS.get_environment("HEX_TACTICS_TEST_DIR").path_join("missions-library.json"))
 	check(Catalog.roster().size()==8,"eight playable units")
-	for job in Catalog.data().jobs:
+	for job in ["swordsman","archer","mage","knight"]:
 		check(Catalog.roster().filter(func(u): return u.job==job).size()==2,"two units per job")
 	for level in store.levels: check(store.validate_level(level).is_empty(),"built-in mission valid "+level.levelId)
 	var level = config("SURVIVE")
@@ -70,6 +70,8 @@ func _initialize() -> void:
 	check(s.result.is_empty(),"non-target kill does not win")
 	s.get_unit("enemy_3").hp = 0
 	s.settle()
+	check(s.result.is_empty(),"target kill waits for enemy phase")
+	round_end(s)
 	check(s.result=="VICTORY" and s.units.any(func(u):return u.faction=="ENEMY"),"target victory with other enemies alive")
 	check(s.rewind_to(1) and not s.defeated_ids.has("enemy_3"),"rewind restores target and kill record")
 	level.protectedIds = ["player_swordsman_01"]
@@ -105,7 +107,14 @@ func _initialize() -> void:
 			destination = Hex.cell(key)
 			break
 	s.mission.goalCell = [destination.x,destination.y,destination.z]
-	check(not s.move_unit(unit.id,destination).is_empty() and s.result=="VICTORY","reach victory triggered by valid move")
+	check(not s.move_unit(unit.id,destination).is_empty() and s.result.is_empty(),"arrival remains reversible")
+	check(s.undo_move(unit.id),"undo arrival")
+	round_end(s)
+	check(s.result.is_empty(),"departing before judgment does not win")
+	s.mission.turnLimit=s.turn
+	check(not s.move_unit(unit.id,destination).is_empty(),"return on final turn")
+	round_end(s)
+	check(s.result=="VICTORY","arrival wins on deadline after enemies finish")
 	check(s.rewind_to(1) and s.result.is_empty(),"reach rewind restores outside region")
 	for field in ["deployLimit","requiredIds","protectedIds","turnLimit","goalCell","goalRadius"]:
 		var bad = level.duplicate(true)

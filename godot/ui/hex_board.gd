@@ -14,7 +14,7 @@ var minimap_dragging = false
 var map: Dictionary = {}:
 	set(value):
 		map = value
-		cached_cells = Hex.cells(int(map.get("radius",0))) if not map.is_empty() else []
+		cached_cells = Hex.map_cells(map) if not map.is_empty() else []
 		cached_cells.sort_custom(func(a,b): return a.z<b.z if a.z!=b.z else a.x<b.x)
 		minimap_dirty = true
 		if terrain_layer != null:
@@ -28,6 +28,7 @@ var terrain_texture: NoiseTexture2D
 var tile_atlas: Texture2D
 var terrain_layer: Node2D
 var automatic_focus = false
+var focus_target_cell = Vector3i.ZERO
 var last_painted = Vector3i(999,999,999)
 var units: Array = []
 var opened_chests: Dictionary = {}
@@ -46,7 +47,6 @@ var path: Array = []
 var visual_positions: Dictionary = {}
 var hovered = Vector3i(999,999,999)
 var show_spawns = false
-var show_coordinates = false
 var zoom = 1.0
 var effects: Array = []
 const COLORS = {"PLAIN":Color("#82916a"),"FOREST":Color("#4e7150"),"SWAMP":Color("#75846a"),
@@ -78,7 +78,9 @@ func _ready() -> void:
 	terrain_texture.color_ramp = ramp
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
-	resized.connect(queue_redraw)
+	resized.connect(func():
+		if automatic_focus: camera_target = -Hex.to_pixel(focus_target_cell,hex_size())
+		queue_redraw())
 	mouse_exited.connect(func():
 		hovered = Vector3i(999,999,999)
 		cell_hovered.emit(hovered)
@@ -104,6 +106,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func focus_cell(cell: Vector3i) -> void:
+	focus_target_cell = cell
 	automatic_focus = true
 	camera_target = -Hex.to_pixel(cell,hex_size())
 	queue_redraw()
@@ -129,6 +132,14 @@ func _input(event: InputEvent) -> void:
 			minimap_dragging = false
 			stroke_finished.emit()
 		if event.button_index == MOUSE_BUTTON_MIDDLE: dragging = false
+
+func _get_tooltip(at_position: Vector2) -> String:
+	if map.is_empty() or camera_locked or dragging or minimap_dragging or painting:
+		return ""
+	if minimap_rect().has_point(at_position) or hex_size()<=0:
+		return ""
+	var cell = Hex.from_pixel(at_position-center(),hex_size())
+	return Hex.coordinate_label(cell) if Hex.contains(map,cell) else ""
 
 func _gui_input(event: InputEvent) -> void:
 	if map.is_empty(): return
@@ -156,8 +167,8 @@ func _gui_input(event: InputEvent) -> void:
 		if cell != hovered:
 			hovered = cell
 			cell_hovered.emit(cell)
-			if painting and Hex.inside(cell,map.radius):
-				if Hex.inside(last_painted,map.radius):
+			if painting and Hex.contains(map,cell):
+				if Hex.contains(map,last_painted):
 					var steps = maxi(1,Hex.distance(last_painted,cell))
 					for i in range(1,steps+1):
 						cell_dragged.emit(Hex.from_pixel(Hex.to_pixel(last_painted,1).lerp(Hex.to_pixel(cell,1),float(i)/steps),1))
@@ -170,7 +181,7 @@ func _gui_input(event: InputEvent) -> void:
 				zoom_target = clampf(zoom_target+(0.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.1),0.45,2.0)
 		else:
 			var cell = Hex.from_pixel(event.position-center(),hex_size())
-			if Hex.inside(cell,int(map.radius)):
+			if Hex.contains(map,cell) or event.button_index==MOUSE_BUTTON_RIGHT:
 				painting = event.button_index == MOUSE_BUTTON_LEFT
 				last_painted = cell
 				cell_clicked.emit(cell,event.button_index)
@@ -195,7 +206,7 @@ func _draw() -> void:
 	terrain_layer.position = center()
 	terrain_layer.scale = Vector2.ONE*hs/56.0
 	var overlay_cells: Array = cached_cells
-	if tile_atlas != null and not show_coordinates:
+	if tile_atlas != null:
 		var keys = invalid_cells.duplicate()
 		keys.merge(threat_cells)
 		keys.merge(reachable)
@@ -204,7 +215,7 @@ func _draw() -> void:
 		keys.merge(objective_cells)
 		if show_spawns: keys.merge(map.spawnPoints)
 		keys.merge(map.get("chests",{}))
-		if Hex.inside(hovered,map.radius): keys[Hex.key(hovered)] = true
+		if Hex.contains(map,hovered): keys[Hex.key(hovered)] = true
 		overlay_cells = []
 		for key in keys: overlay_cells.append(Hex.cell(key))
 	for cell in overlay_cells:
@@ -239,10 +250,6 @@ func _draw() -> void:
 			draw_polyline(outline,Color("#ffc96b"),2.0,true)
 		if cell == hovered:
 			draw_polyline(outline,Color("#e8cf95"),2.0,true)
-		if show_coordinates:
-			text_at(at+Vector2(0,4),key,maxi(10,int(hs*0.22)),Color("#b1bdc9"))
-		elif false:
-			text_at(at+Vector2(0,4),LABELS[terrain],maxi(13,int(hs*0.3)),Color(0.8,0.88,0.9,0.45))
 		if map.get("chests",{}).has(key):
 			var chest_color = Color("#877a60") if opened_chests.has(key) else Color("#e1ba61")
 			var box = Rect2(at+Vector2(-hs*0.28,-hs*0.12),Vector2(hs*0.56,hs*0.35))
@@ -270,6 +277,10 @@ func _draw() -> void:
 
 	draw_minimap()
 
+# Dim every part of an exhausted token, including its symbol, rim, name and bars.
+func unit_tint(unit: Dictionary, color: Color) -> Color:
+	return color.darkened(0.55) if unit.get("acted",false) else color
+
 func draw_unit(unit: Dictionary, hs: float) -> void:
 	if unit.hp <= 0:
 		return
@@ -279,22 +290,23 @@ func draw_unit(unit: Dictionary, hs: float) -> void:
 		at = position_of(motion.from).lerp(position_of(motion.to),motion.weight)
 	var radius = hs*0.37
 	var player = unit.faction == "PLAYER"
-	var color = Color("#257b9c") if player else Color("#a84545")
-	if unit.acted:
-		color = color.darkened(0.45)
-	draw_circle(at+Vector2(0,6),radius+2,Color(0,0,0,0.45))
+	var color = unit_tint(unit,Color("#257b9c")) if player else unit_tint(unit,Color("#a84545"))
+	draw_circle(at+Vector2(0,6),radius+2,unit_tint(unit,Color(0,0,0,0.45)))
 	draw_circle(at,radius,color)
-	draw_arc(at,radius,0,TAU,40,Color("#8dd6ef") if player else Color("#f5aaa1"),1.8,true)
+	draw_arc(at,radius,0,TAU,40,unit_tint(unit,Color("#8dd6ef")) if player else unit_tint(unit,Color("#f5aaa1")),1.8,true)
 	if unit.id == inspected_id and unit.id != selected_id:
-		draw_arc(at,radius+6,0,TAU,40,Color("#e299c5"),2.0,true)
+		draw_arc(at,radius+6,0,TAU,40,unit_tint(unit,Color("#e299c5")),2.0,true)
 	if unit.id == selected_id:
-		draw_arc(at,radius+5,0,TAU,40,Color("#f4d58b"),2.5,true)
-	var white = Color("#f4f2e9")
+		draw_arc(at,radius+5,0,TAU,40,unit_tint(unit,Color("#f4d58b")),2.5,true)
+	var white = unit_tint(unit,Color("#f4f2e9"))
 	var length = radius*0.48
 	if unit.job == "mage":
 		draw_line(at+Vector2(-length,length),at+Vector2(length,-length),white,2.4,true)
-		draw_circle(at+Vector2(length,-length),4,Color("#d1a3ef"))
+		draw_circle(at+Vector2(length,-length),4,unit_tint(unit,Color("#d1a3ef")))
 	elif unit.job == "knight":
+		draw_line(at+Vector2(-length,length),at+Vector2(length,-length),white,2.5,true)
+		draw_colored_polygon(PackedVector2Array([at+Vector2(length,-length),at+Vector2(0,-length*0.6),at+Vector2(length*0.6,0)]),white)
+	elif unit.job == "heavy_guard":
 		draw_colored_polygon(PackedVector2Array([at+Vector2(-length,-length),at+Vector2(length,-length),at+Vector2(length,length*0.5),at+Vector2(0,length*1.3),at+Vector2(-length,length*0.5)]),white)
 	elif unit.job == "swordsman":
 		draw_line(at+Vector2(-length,-length),at+Vector2(length,length),white,2.4,true)
@@ -305,22 +317,21 @@ func draw_unit(unit: Dictionary, hs: float) -> void:
 		draw_line(at-Vector2(length,0),at+Vector2(length,0),white,2.0,true)
 	var width = hs*0.8
 	var base = at+Vector2(-width/2,radius+7)
-	draw_rect(Rect2(base,Vector2(width,4)),Color("#16202c"))
-	draw_rect(Rect2(base,Vector2(width*float(unit.hp)/unit.max_hp,4)),Color("#74c795"))
-	draw_rect(Rect2(base+Vector2(0,6),Vector2(width,3)),Color("#16202c"))
-	draw_rect(Rect2(base+Vector2(0,6),Vector2(width*float(unit.mp)/maxi(1,unit.max_mp),3)),Color("#6cb6dd"))
-	text_at(at+Vector2(0,-radius-7),str(objective_roles.get(unit.id,""))+unit.name,clampi(int(hs*0.25),11,15),Color("#e2e8ee"))
+	draw_rect(Rect2(base,Vector2(width,4)),unit_tint(unit,Color("#16202c")))
+	draw_rect(Rect2(base,Vector2(width*float(unit.hp)/unit.max_hp,4)),unit_tint(unit,Color("#74c795")))
+	draw_rect(Rect2(base+Vector2(0,6),Vector2(width,3)),unit_tint(unit,Color("#16202c")))
+	draw_rect(Rect2(base+Vector2(0,6),Vector2(width*float(unit.mp)/maxi(1,unit.max_mp),3)),unit_tint(unit,Color("#6cb6dd")))
+	text_at(at+Vector2(0,-radius-7),str(objective_roles.get(unit.id,""))+unit.name,clampi(int(hs*0.25),11,15),unit_tint(unit,Color("#e2e8ee")))
 	if unit.acted:
-		text_at(at+Vector2(radius,0),"✓",13,Color("#e2e8ee"))
+		text_at(at+Vector2(radius,0),"✓",13,unit_tint(unit,Color("#e2e8ee")))
 
-func add_damage(cell: Vector3i, damage: int) -> void:
-	effects.append({"cell":cell,"text":"−%d" % damage,"life":1.0})
+func add_damage(cell: Vector3i, damage: int, landed: bool=true, critical: bool=false) -> void:
+	effects.append({"cell":cell,"text":preload("res://core/battle_rules.gd").impact_text(damage,landed,critical),"life":1.0})
 	queue_redraw()
 
 func draw_minimap() -> void:
 	var rect = minimap_rect()
-	draw_style_box(get_theme_stylebox("panel","Panel"),rect)
-	draw_rect(rect,Color(0.08,0.13,0.13,0.94))
+	# Preserve open corners: terrain itself is the minimap surface.
 	var scale_value = minimap_scale()
 	if minimap_dirty or minimap_texture == null:
 		var bitmap = Image.create(160,140,false,Image.FORMAT_RGBA8)
@@ -341,7 +352,10 @@ func draw_minimap() -> void:
 	var factor = scale_value/hex_size()
 	var view = Rect2(rect.get_center()-pan_offset*factor-size*0.5*factor,size*factor).intersection(rect)
 	draw_rect(view,Color("#f2dc9d"),false,1.5)
-	draw_rect(rect,Color("#ad9b72"),false,1.0)
+	for corner in [rect.position,rect.end]:
+		var direction=1.0 if corner==rect.position else -1.0
+		draw_line(corner,corner+Vector2(18*direction,0),Color("a5a79b"),3)
+		draw_line(corner,corner+Vector2(0,18*direction),Color("a5a79b"),3)
 
 func _process(delta: float) -> void:
 	if map.is_empty(): return

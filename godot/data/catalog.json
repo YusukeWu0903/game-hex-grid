@@ -1,6 +1,9 @@
 {
   "jobs": {
     "swordsman": {
+      "accuracy": 90,
+      "evasion": 8,
+      "critical": 10,
       "name": "劍士",
       "movement": 3,
       "max_mp": 20,
@@ -12,7 +15,12 @@
       "attack_damage": 4,
       "enemy_damage": 3,
       "attack_mp_cost": 0,
+      "enemy_portrait": "swordsman_enemy",
+      "attack_name": "攻擊",
+      "ai_policy": "normal",
       "skill": {
+        "accuracy": 0,
+        "critical": 0,
         "id": "swordsman_skill",
         "name": "重擊",
         "range_min": 1,
@@ -26,6 +34,9 @@
       }
     },
     "archer": {
+      "accuracy": 95,
+      "evasion": 6,
+      "critical": 10,
       "name": "弓箭手",
       "movement": 2,
       "max_mp": 30,
@@ -37,7 +48,12 @@
       "attack_damage": 4,
       "enemy_damage": 3,
       "attack_mp_cost": 0,
+      "enemy_portrait": "archer_enemy",
+      "attack_name": "攻擊",
+      "ai_policy": "normal",
       "skill": {
+        "accuracy": 0,
+        "critical": 0,
         "id": "archer_skill",
         "name": "強力射擊",
         "range_min": 2,
@@ -51,6 +67,9 @@
       }
     },
     "mage": {
+      "accuracy": 90,
+      "evasion": 3,
+      "critical": 5,
       "name": "法師",
       "movement": 3,
       "max_mp": 30,
@@ -62,7 +81,12 @@
       "attack_damage": 4,
       "enemy_damage": 3,
       "attack_mp_cost": 4,
+      "enemy_portrait": "mage_enemy",
+      "attack_name": "魔彈",
+      "ai_policy": "prefer_skill",
       "skill": {
+        "accuracy": 0,
+        "critical": 0,
         "id": "fire_burst",
         "name": "烈焰爆破",
         "range_min": 1,
@@ -76,18 +100,59 @@
       }
     },
     "knight": {
+      "accuracy": 88,
+      "evasion": 10,
+      "critical": 8,
       "name": "騎士",
+      "movement": 5,
+      "max_mp": 20,
+      "range_min": 1,
+      "range_max": 1,
+      "damage_type": "physical",
+      "defense": 1,
+      "resistance": 0,
+      "attack_damage": 4,
+      "enemy_damage": 3,
+      "attack_mp_cost": 0,
+      "enemy_portrait": "knight_enemy",
+      "attack_name": "槍擊",
+      "ai_policy": "prefer_skill",
+      "skill": {
+        "accuracy": 0,
+        "critical": 0,
+        "id": "lance_thrust",
+        "name": "突刺",
+        "range_min": 1,
+        "range_max": 2,
+        "mp_cost": 6,
+        "damage": 6,
+        "damage_type": "physical",
+        "radius": 0,
+        "effect": "damage",
+        "guard": 0
+      }
+    },
+    "heavy_guard": {
+      "accuracy": 85,
+      "evasion": 0,
+      "critical": 3,
+      "name": "重裝衛士",
       "movement": 2,
       "max_mp": 20,
       "range_min": 1,
       "range_max": 1,
       "damage_type": "physical",
-      "defense": 2,
+      "defense": 4,
       "resistance": 0,
       "attack_damage": 4,
       "enemy_damage": 3,
       "attack_mp_cost": 0,
+      "enemy_portrait": "knight_enemy",
+      "attack_name": "盾擊",
+      "ai_policy": "guard_on_miss",
       "skill": {
+        "accuracy": 0,
+        "critical": 0,
         "id": "shield_wall",
         "name": "盾牆",
         "range_min": 0,
@@ -169,7 +234,7 @@
     "enemy_heavy_guard": {
       "id": "enemy_heavy_guard",
       "name": "帝國重裝兵",
-      "job": "swordsman",
+      "job": "heavy_guard",
       "max_hp": 18,
       "loot_table": "elite"
     },
@@ -197,6 +262,9 @@
   },
   "equipment": {
     "iron_sword": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "鐵劍",
       "slot": "weapon",
       "jobs": [
@@ -211,6 +279,9 @@
       "mp": 0
     },
     "longbow": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "長弓",
       "slot": "weapon",
       "jobs": [
@@ -224,6 +295,9 @@
       "mp": 0
     },
     "oak_staff": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "橡木法杖",
       "slot": "weapon",
       "jobs": [
@@ -237,6 +311,9 @@
       "mp": 0
     },
     "steel_sword": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "鋼劍",
       "slot": "weapon",
       "jobs": [
@@ -251,6 +328,9 @@
       "mp": 0
     },
     "hunters_bow": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "獵人弓",
       "slot": "weapon",
       "jobs": [
@@ -264,6 +344,9 @@
       "mp": 0
     },
     "ember_staff": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "餘燼法杖",
       "slot": "weapon",
       "jobs": [
@@ -277,6 +360,9 @@
       "mp": 0
     },
     "leather_armor": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "皮甲",
       "slot": "armor",
       "jobs": [
@@ -292,6 +378,9 @@
       "mp": 0
     },
     "plate_armor": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "鋼製鎧甲",
       "slot": "armor",
       "jobs": [
@@ -305,6 +394,9 @@
       "mp": 0
     },
     "ward_robe": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "護法長袍",
       "slot": "armor",
       "jobs": [
@@ -318,6 +410,9 @@
       "mp": 0
     },
     "vitality_ring": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "生命戒指",
       "slot": "accessory",
       "jobs": [
@@ -334,6 +429,9 @@
       "mp": 0
     },
     "mana_charm": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "魔力護符",
       "slot": "accessory",
       "jobs": [
@@ -350,6 +448,9 @@
       "mp": 5
     },
     "border_relic": {
+      "accuracy": 0,
+      "evasion": 0,
+      "critical": 0,
       "name": "邊境徽章",
       "slot": "accessory",
       "jobs": [
@@ -523,6 +624,14 @@
         "magic_bonus": 25,
         "defense": 75,
         "resistance": 25
+      },
+      "heavy_guard": {
+        "max_hp": 200,
+        "max_mp": 100,
+        "attack_bonus": 100,
+        "magic_bonus": 25,
+        "defense": 50,
+        "resistance": 25
       }
     },
     "thresholds": [
@@ -644,6 +753,149 @@
     {
       "id": "chapter_fail",
       "level_id": "chapter_treasure",
+      "trigger": "DEFEAT",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "common_defeat"
+    },
+    {
+      "id": "campaign_rally_intro_event",
+      "level_id": "campaign_rally",
+      "trigger": "INTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "campaign_rally_intro"
+    },
+    {
+      "id": "campaign_rally_outro_event",
+      "level_id": "campaign_rally",
+      "trigger": "OUTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "campaign_rally_outro"
+    },
+    {
+      "id": "campaign_retreat_intro_event",
+      "level_id": "campaign_retreat",
+      "trigger": "INTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "campaign_retreat_intro"
+    },
+    {
+      "id": "campaign_retreat_outro_event",
+      "level_id": "campaign_retreat",
+      "trigger": "OUTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "campaign_retreat_outro"
+    },
+    {
+      "id": "campaign_rally_defeat",
+      "level_id": "campaign_rally",
+      "trigger": "DEFEAT",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "common_defeat"
+    },
+    {
+      "id": "campaign_retreat_defeat",
+      "level_id": "campaign_retreat",
+      "trigger": "DEFEAT",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "common_defeat"
+    },
+    {
+      "id": "campaign_chapter_enter",
+      "level_id": "campaign_treasure",
+      "trigger": "INTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "chapter_intro"
+    },
+    {
+      "id": "campaign_chapter_open",
+      "level_id": "campaign_treasure",
+      "trigger": "CHEST",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "chapter_chest"
+    },
+    {
+      "id": "campaign_chapter_end",
+      "level_id": "campaign_treasure",
+      "trigger": "OUTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "chapter_outro"
+    },
+    {
+      "id": "campaign_chapter_fail",
+      "level_id": "campaign_treasure",
+      "trigger": "DEFEAT",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "common_defeat"
+    },
+    {
+      "id": "lynn_intro_event",
+      "level_id": "campaign_lynn",
+      "trigger": "INTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "lynn_intro"
+    },
+    {
+      "id": "lynn_outro_event",
+      "level_id": "campaign_lynn",
+      "trigger": "OUTRO",
+      "turn": 1,
+      "actor": "",
+      "q": 0,
+      "r": 0,
+      "radius": 0,
+      "script_id": "lynn_outro"
+    },
+    {
+      "id": "lynn_loss",
+      "level_id": "campaign_lynn",
       "trigger": "DEFEAT",
       "turn": 1,
       "actor": "",
@@ -815,6 +1067,160 @@
         "side": "LEFT",
         "text": "可以退出關卡、回溯至先前回合，或重新整備再戰。"
       }
+    ],
+    "campaign_rally_intro": [
+      {
+        "id": "campaign_rally_intro_1",
+        "order": 1,
+        "speaker": "艾爾",
+        "portrait": "player_swordsman_01",
+        "side": "LEFT",
+        "text": "先奪回前方的哨站。確認裝備後，再決定這次由誰出戰。"
+      },
+      {
+        "id": "campaign_rally_intro_2",
+        "order": 2,
+        "speaker": "琳恩",
+        "portrait": "player_archer_01",
+        "side": "LEFT",
+        "text": "我會從後方支援，別讓敵人包圍我們。"
+      }
+    ],
+    "campaign_rally_outro": [
+      {
+        "id": "campaign_rally_outro_1",
+        "order": 1,
+        "speaker": "艾爾",
+        "portrait": "player_swordsman_01",
+        "side": "LEFT",
+        "text": "通路已經打開。先回營整備，再去調查中央的寶箱。"
+      }
+    ],
+    "campaign_retreat_intro": [
+      {
+        "id": "campaign_retreat_intro_1",
+        "order": 1,
+        "speaker": "米菈",
+        "portrait": "player_mage_01",
+        "side": "LEFT",
+        "text": "徽章上的記錄已經解讀完成，我們得把消息帶回去。"
+      },
+      {
+        "id": "campaign_retreat_intro_2",
+        "order": 2,
+        "speaker": "艾爾",
+        "portrait": "player_swordsman_01",
+        "side": "LEFT",
+        "text": "掩護米菈抵達撤離區。保持隊形，別讓她落單！"
+      }
+    ],
+    "campaign_retreat_outro": [
+      {
+        "id": "campaign_retreat_outro_1",
+        "order": 1,
+        "speaker": "米菈",
+        "portrait": "player_mage_01",
+        "side": "LEFT",
+        "text": "安全抵達了，大家都還在。"
+      },
+      {
+        "id": "campaign_retreat_outro_2",
+        "order": 2,
+        "speaker": "艾爾",
+        "portrait": "player_swordsman_01",
+        "side": "LEFT",
+        "text": "這次的邊境任務結束。回營整備，等待下一次行動。"
+      }
+    ],
+    "intel_watch_talk": [
+      {
+        "id": "intel_watch_talk_1",
+        "order": 1,
+        "speaker": "邊境斥候",
+        "portrait": "",
+        "side": "LEFT",
+        "text": "哨站裡有近戰守衛和弓手。先整理裝備，再從能互相支援的位置部署。"
+      },
+      {
+        "id": "intel_watch_talk_2",
+        "order": 2,
+        "speaker": "邊境斥候",
+        "portrait": "",
+        "side": "LEFT",
+        "text": "這次最多出戰三人。清除守軍後，通往遺跡的路線才算安全。"
+      }
+    ],
+    "intel_ruins_talk": [
+      {
+        "id": "intel_ruins_talk_1",
+        "order": 1,
+        "speaker": "酒館老闆",
+        "portrait": "",
+        "side": "LEFT",
+        "text": "旅人說森林裡有一座石造遺跡，中央藏著一只寶箱。我替你在地圖上記下來。"
+      },
+      {
+        "id": "intel_ruins_talk_2",
+        "order": 2,
+        "speaker": "酒館老闆",
+        "portrait": "",
+        "side": "LEFT",
+        "text": "知道位置還不等於能出擊。先奪回哨站；進入遺跡後，要取出寶物並清除全部敵人。"
+      }
+    ],
+    "intel_exit_talk": [
+      {
+        "id": "intel_exit_talk_1",
+        "order": 1,
+        "speaker": "往來旅人",
+        "portrait": "",
+        "side": "LEFT",
+        "text": "遺跡附近有條通向橋梁的撤離路線，我會把地點告訴你。"
+      },
+      {
+        "id": "intel_exit_talk_2",
+        "order": 2,
+        "speaker": "往來旅人",
+        "portrait": "",
+        "side": "LEFT",
+        "text": "要等尋寶任務完成再行動。撤離時必須保護米菈，由她本人抵達指定區域；其他人先到還不算完成。"
+      }
+    ],
+    "lynn_intro": [
+      {
+        "id": "lynn_intro_1",
+        "order": 1,
+        "speaker": "琳恩",
+        "portrait": "player_archer_01",
+        "side": "LEFT",
+        "text": "東岸驛站還不知道哨所遇襲。把信給我，我認得河谷的路。"
+      },
+      {
+        "id": "lynn_intro_2",
+        "order": 2,
+        "speaker": "艾爾",
+        "portrait": "player_swordsman_01",
+        "side": "RIGHT",
+        "text": "沿水走最快，可河岸上已經有人架弓。要是過不去，就往南穿林子，兩條路都通驛站。"
+      }
+    ],
+    "lynn_outro": [
+      {
+        "id": "lynn_outro_1",
+        "order": 1,
+        "speaker": "琳恩",
+        "portrait": "player_archer_01",
+        "side": "LEFT",
+        "text": "信到了。聽，驛站在敲鐘！"
+      },
+      {
+        "id": "lynn_outro_2",
+        "order": 2,
+        "speaker": "艾爾",
+        "portrait": "player_swordsman_01",
+        "side": "RIGHT",
+        "text": "對岸也回了鐘聲。他們來得及撤了。"
+      }
     ]
   },
   "dialogue_sections": {
@@ -853,6 +1259,42 @@
     "common_defeat": {
       "name": "通用：戰鬥失敗",
       "description": "可由不同關卡事件共用，播放後顯示失敗選單"
+    },
+    "campaign_rally_intro": {
+      "name": "集結：開場",
+      "description": "第一章戰役區段"
+    },
+    "campaign_rally_outro": {
+      "name": "集結：結尾",
+      "description": "第一章戰役區段"
+    },
+    "campaign_retreat_intro": {
+      "name": "撤離：開場",
+      "description": "第一章戰役區段"
+    },
+    "campaign_retreat_outro": {
+      "name": "撤離：結尾",
+      "description": "第一章戰役區段"
+    },
+    "intel_watch_talk": {
+      "name": "哨站的守軍",
+      "description": "城鎮酒館情報；與戰鬥解鎖分離"
+    },
+    "intel_ruins_talk": {
+      "name": "森林中的古代遺跡",
+      "description": "城鎮酒館情報；與戰鬥解鎖分離"
+    },
+    "intel_exit_talk": {
+      "name": "撤離橋梁的消息",
+      "description": "城鎮酒館情報；與戰鬥解鎖分離"
+    },
+    "lynn_intro": {
+      "name": "河岸的急信",
+      "description": "河谷送信"
+    },
+    "lynn_outro": {
+      "name": "東岸回音",
+      "description": "河谷送信"
     }
   },
   "chapter_rules": {
@@ -863,5 +1305,316 @@
       "treasure": "border_relic",
       "deploy_limit": 5
     }
+  },
+  "campaign": {
+    "campaign_rally": {
+      "name": "邊境集結",
+      "map_id": "map_tutorial",
+      "win": "ANNIHILATION",
+      "difficulty": "入門",
+      "previous": "",
+      "deploy_limit": 3,
+      "enemies": [
+        "enemy_swordsman_base",
+        "enemy_archer_base",
+        "enemy_heavy_guard"
+      ],
+      "enemy_levels": [
+        1,
+        1,
+        1
+      ],
+      "turn_limit": 0,
+      "chest": "",
+      "treasure": "",
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "goal_unit": "",
+      "reward": "potion",
+      "reward_count": 2,
+      "brief": "清除邊境哨站的敵人，為尋寶隊打開通路。",
+      "goal_radius": 0,
+      "loss": "PLAYER_DEATH",
+      "pool": [
+        "player_swordsman_01",
+        "player_swordsman_02",
+        "player_archer_01",
+        "player_mage_01",
+        "player_knight_01",
+        "player_archer_02",
+        "player_mage_02",
+        "player_knight_02"
+      ],
+      "required": [
+        "player_swordsman_01"
+      ],
+      "protected": []
+    },
+    "campaign_treasure": {
+      "name": "中央的寶物",
+      "map_id": "map_chapter",
+      "win": "CHEST_AND_ALL",
+      "difficulty": "標準",
+      "previous": "campaign_rally",
+      "deploy_limit": 5,
+      "enemies": [
+        "enemy_swordsman_base",
+        "enemy_archer_base",
+        "enemy_mage_base",
+        "enemy_knight_base"
+      ],
+      "enemy_levels": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "turn_limit": 0,
+      "chest": "0,0,0",
+      "treasure": "border_relic",
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "goal_unit": "",
+      "reward": "ether",
+      "reward_count": 2,
+      "brief": "開啟中央寶箱取得邊境徽章，並全滅敵軍。",
+      "goal_radius": 0,
+      "loss": "PLAYER_DEATH",
+      "pool": [
+        "player_swordsman_01",
+        "player_swordsman_02",
+        "player_archer_01",
+        "player_mage_01",
+        "player_knight_01",
+        "player_archer_02",
+        "player_mage_02",
+        "player_knight_02"
+      ],
+      "required": [
+        "player_swordsman_01"
+      ],
+      "protected": []
+    },
+    "campaign_retreat": {
+      "name": "撤離邊境",
+      "map_id": "map_tutorial",
+      "win": "REACH",
+      "difficulty": "標準",
+      "previous": "campaign_treasure",
+      "deploy_limit": 5,
+      "enemies": [
+        "enemy_swordsman_base",
+        "enemy_archer_base",
+        "enemy_heavy_guard"
+      ],
+      "enemy_levels": [
+        2,
+        2,
+        2
+      ],
+      "turn_limit": 12,
+      "chest": "",
+      "treasure": "",
+      "goal": [
+        2,
+        -2,
+        0
+      ],
+      "goal_unit": "player_mage_01",
+      "reward": "elixir",
+      "reward_count": 1,
+      "brief": "保護米菈，抵達撤離區。其他人抵達不算完成。",
+      "goal_radius": 0,
+      "loss": "PLAYER_DEATH",
+      "pool": [
+        "player_swordsman_01",
+        "player_swordsman_02",
+        "player_archer_01",
+        "player_mage_01",
+        "player_knight_01",
+        "player_archer_02",
+        "player_mage_02",
+        "player_knight_02"
+      ],
+      "required": [
+        "player_swordsman_01"
+      ],
+      "protected": [
+        "player_mage_01"
+      ]
+    },
+    "campaign_lynn": {
+      "name": "支線・河谷送信",
+      "map_id": "map_lynn_valley",
+      "win": "REACH",
+      "difficulty": "進階",
+      "previous": "campaign_rally",
+      "deploy_limit": 4,
+      "enemies": [
+        "enemy_swordsman_base",
+        "enemy_archer_base",
+        "enemy_knight_base",
+        "enemy_archer_base",
+        "enemy_swordsman_base"
+      ],
+      "enemy_levels": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "turn_limit": 21,
+      "chest": "",
+      "treasure": "",
+      "goal": [
+        13,
+        -13,
+        0
+      ],
+      "goal_unit": "player_archer_01",
+      "reward": "ether",
+      "reward_count": 1,
+      "brief": "護送琳恩從西岸穿過雙汊河谷，抵達東端驛站。河岸路較短，林間道較遠。",
+      "goal_radius": 0,
+      "loss": "PLAYER_DEATH",
+      "pool": [
+        "player_swordsman_01",
+        "player_swordsman_02",
+        "player_archer_01",
+        "player_mage_01",
+        "player_knight_01",
+        "player_archer_02",
+        "player_mage_02",
+        "player_knight_02"
+      ],
+      "required": [
+        "player_archer_01"
+      ],
+      "protected": [
+        "player_archer_01"
+      ]
+    }
+  },
+  "landmarks": {
+    "town": {
+      "model": "town",
+      "x": -7.0,
+      "z": 4.0,
+      "links": [
+        "campaign_rally",
+        "campaign_retreat"
+      ]
+    },
+    "campaign_rally": {
+      "model": "tower",
+      "x": -5.0,
+      "z": -3.0,
+      "links": [
+        "campaign_treasure"
+      ]
+    },
+    "campaign_treasure": {
+      "model": "ruin",
+      "x": 3.0,
+      "z": -4.0,
+      "links": [
+        "campaign_retreat"
+      ]
+    },
+    "campaign_retreat": {
+      "model": "bridge",
+      "x": 6.7,
+      "z": 3.2,
+      "links": []
+    },
+    "campaign_lynn": {
+      "model": "outpost",
+      "x": -0.4,
+      "z": 3.6,
+      "links": [
+        "campaign_rally"
+      ]
+    }
+  },
+  "town_intel": {
+    "intel_watch": {
+      "name": "哨站的守軍",
+      "section": "intel_watch_talk",
+      "mission": "campaign_rally"
+    },
+    "intel_ruins": {
+      "name": "森林中的古代遺跡",
+      "section": "intel_ruins_talk",
+      "mission": "campaign_treasure"
+    },
+    "intel_exit": {
+      "name": "撤離橋梁的消息",
+      "section": "intel_exit_talk",
+      "mission": "campaign_retreat"
+    }
+  },
+  "character_art": {
+    "player_swordsman_01": {
+      "facing": "RIGHT",
+      "portrait": "res://assets/ui/preparation/actors/player_swordsman_01.webp",
+      "face": "res://assets/ui/preparation/face.png"
+    },
+    "player_swordsman_02": {
+      "facing": "LEFT",
+      "portrait": "res://assets/ui/preparation/actors/player_swordsman_02.webp",
+      "face": "res://assets/ui/preparation/actors/player_swordsman_02-face.png"
+    },
+    "player_archer_01": {
+      "facing": "LEFT",
+      "portrait": "res://assets/ui/preparation/actors/player_archer_01.webp",
+      "face": "res://assets/ui/preparation/actors/player_archer_01-face.png"
+    },
+    "player_mage_01": {
+      "facing": "LEFT",
+      "portrait": "res://assets/ui/preparation/actors/player_mage_01.webp",
+      "face": "res://assets/ui/preparation/actors/player_mage_01-face.png"
+    },
+    "player_knight_01": {
+      "facing": "RIGHT",
+      "portrait": "res://assets/portraits/player_knight_01.png",
+      "face": "res://assets/ui/preparation/actors/player_knight_01-face.png"
+    },
+    "player_archer_02": {
+      "facing": "LEFT",
+      "portrait": "res://assets/ui/preparation/actors/player_archer_02.webp",
+      "face": "res://assets/ui/preparation/actors/player_archer_02-face.png"
+    },
+    "player_mage_02": {
+      "facing": "LEFT",
+      "portrait": "res://assets/ui/preparation/actors/player_mage_02.webp",
+      "face": "res://assets/ui/preparation/actors/player_mage_02-face.png"
+    },
+    "player_knight_02": {
+      "facing": "RIGHT",
+      "portrait": "res://assets/ui/preparation/actors/player_knight_02.webp",
+      "face": "res://assets/ui/preparation/actors/player_knight_02-face.png"
+    }
+  },
+  "terrain_costs": {
+    "PLAIN": 1,
+    "FOREST": 2,
+    "SWAMP": 2,
+    "HILLS": 2,
+    "MOUNTAIN": -1,
+    "WATER": -1
+  },
+  "combat_rules": {
+    "hit_min": 10,
+    "hit_max": 100,
+    "crit_min": 0,
+    "crit_max": 50,
+    "crit_multiplier": 1.5
   }
 }

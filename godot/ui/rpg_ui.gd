@@ -29,10 +29,7 @@ static func add_rewind(app) -> void:
 static func sync_targets(app) -> void:
 	if app.mode!="BATTLE" or not app.battle.can_control(app.selection): return
 	var actor = app.selected_unit()
-	if app.action_mode=="CHEST":
-		for key in app.battle.map.get("chests",{}):
-			if not app.battle.opened_chests.has(key) and Hex.distance(actor.cell,Hex.cell(key))<=1: app.board.target_cells[key]=true
-	elif app.action_mode=="ITEM":
+	if app.action_mode=="ITEM":
 		for unit in app.battle.units:
 			if unit.faction=="PLAYER" and Hex.distance(actor.cell,unit.cell)<=1: app.board.target_cells[Hex.key(unit.cell)]=true
 
@@ -46,6 +43,8 @@ static func result_controls(app) -> void:
 		elif app.battle.result!="VICTORY": detail += "（未獲取）"
 		app.label(Catalog.player(id,Vector3i.ZERO).name+" · "+detail,14)
 	app.label("戰利品已正式入庫。" if app.battle.settled else "戰利品尚未入庫；敗北可回溯。",14)
+	for id in app.battle.campaign_reward:
+		app.label("首通獎勵：%s ×%d" % [Catalog.item_name(id),app.battle.campaign_reward[id]],16)
 	for id in app.battle.pending_loot:
 		if int(app.battle.pending_loot[id])>0: app.label("%s ×%d" % [Catalog.item_name(id),app.battle.pending_loot[id]],14)
 	if app.battle.result=="VICTORY" and not app.battle.settled:
@@ -57,42 +56,7 @@ static func result_controls(app) -> void:
 
 static func show_party(app) -> void:
 	app.invalidate_animation()
-	app.mode = "PARTY"
-	app.clear_sidebar()
-	app.label("隊伍與裝備",22)
-	for row in Catalog.roster():
-		app.button(row.name+" · "+Catalog.data().jobs[row.job].name,func():
-			app.party_selected = row.id
-			show_party(app))
-	var unit = Catalog.player(app.party_selected,Vector3i.ZERO)
-	var xp = int(app.party.progression.get(app.party_selected,0))
-	Progression.apply(unit,Progression.level_for(xp))
-	Catalog.equip_unit(unit,app.party.loadouts.get(app.party_selected,{}))
-	app.label(unit.name,20)
-	app.label(Progression.describe(xp),16)
-	app.label("HP %d · MP %d\n攻擊 +%d · 魔攻 +%d\n物防 %d · 魔防 %d" % [unit.max_hp,unit.max_mp,unit.attack_bonus,unit.magic_bonus,unit.defense,unit.resistance])
-	for slot in ["weapon","armor","accessory"]:
-		app.label({"weapon":"武器","armor":"防具","accessory":"飾品"}[slot])
-		var picker = OptionButton.new()
-		var ids = [""]
-		picker.add_item("不裝備")
-		for id in Catalog.data().equipment:
-			var gear = Catalog.data().equipment[id]
-			if gear.slot==slot and gear.jobs.has(unit.job) and int(app.party.inventory.get(id,0))>0:
-				ids.append(id)
-				picker.add_item("%s ×%d" % [gear.name,app.party.inventory[id]])
-				picker.set_item_tooltip(ids.size()-1,"攻+%d 魔+%d 防+%d 抗+%d HP+%d MP+%d" % [gear.attack,gear.magic,gear.defense,gear.resistance,gear.hp,gear.mp])
-		picker.select(maxi(0,ids.find(app.party.loadouts.get(app.party_selected,{}).get(slot,""))))
-		picker.item_selected.connect(func(index):
-			var failure = app.party.equip(app.party_selected,slot,ids[index])
-			show_party(app)
-			if not failure.is_empty(): app.notice(failure))
-		app.sidebar.add_child(picker)
-	app.label("隊伍背包",18)
-	for id in app.party.inventory:
-		if int(app.party.inventory[id])>0: app.label("%s ×%d" % [Catalog.item_name(id),app.party.inventory[id]],14)
-	app.button("返回選單",app.show_menu)
-	app.state_label.text = "戰前整備"
-	app.context_label.text = "裝備持有數量包含已穿戴的份數"
-	app.detail_label.text = "選擇後自動保存；不得超量分配。滑鼠停留選項查看加成。"
-	app.notice(app.party.error if not app.party.error.is_empty() else "戰前換裝；戰利品須勝利後才永久保存。")
+	app.mode="PARTY"
+	app.campaign_hub.open(app)
+	app.campaign_hub.open_town()
+	load("res://ui/equipment_page.gd").show(app.campaign_hub)

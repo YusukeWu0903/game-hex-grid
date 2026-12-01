@@ -2,6 +2,7 @@ class_name GameDataStore
 extends RefCounted
 const Hex = preload("res://core/hex_rules.gd")
 const Mission = preload("res://core/mission_rules.gd")
+const Campaign = preload("res://core/campaign.gd")
 const Catalog = preload("res://core/catalog.gd")
 var maps: Array = []
 var levels: Array = []
@@ -72,6 +73,11 @@ func load_library() -> void:
 		chapter.requiredChest = rule.chest
 		chapter.requiredTreasure = rule.treasure
 		levels.append(chapter)
+	for id in Campaign.nodes():
+		var level = Campaign.level(id)
+		if map_by_id(level.mapId).is_empty():
+			maps.append(JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/"+level.mapId+".json")))
+		levels.append(level)
 	if not FileAccess.file_exists(storage_path):
 		return
 	var value = JSON.parse_string(FileAccess.get_file_as_string(storage_path))
@@ -86,6 +92,7 @@ func load_library() -> void:
 			continue
 		upsert(maps,map_value,"mapId")
 	for level in value.levels:
+		if Campaign.has(str(level.get("levelId",""))): continue
 		if validate_level(level,false).is_empty():
 			upsert(levels,level,"levelId")
 		else:

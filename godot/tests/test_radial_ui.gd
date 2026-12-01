@@ -74,7 +74,7 @@ func run() -> void:
 	app.level.mapId = "map_tutorial"
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	var p = app.battle.get_unit("player_swordsman_01")
 	# Controlled center fixture permits clear directional assertions.
 	p.cell = Vector3i.ZERO
@@ -82,24 +82,17 @@ func run() -> void:
 	await click_at(app.board.global_position+app.board.position_of(p.cell))
 	check(app.selection == p.id and app.action_mode == "COMMAND","clicking unit opens command selection")
 	check(app.radial_actions.visible,"ring visible")
-	check(app.board.reachable.is_empty() and app.board.target_cells.is_empty(),"commands precede target overlays")
+	check(not app.board.reachable.is_empty() and app.board.target_cells.is_empty(),"selection immediately shows movement")
 	var center = app.radial_actions.ring_center
 	var buttons = app.radial_actions.buttons
-	check(buttons.MOVE.position.y < center.y and absf(buttons.MOVE.position.x+27-center.x) < 1,"move above unit")
-	check(buttons.ATTACK.position.x > center.x and buttons.ATTACK.position.y < center.y,"attack upper right")
-	check(buttons.SKILL.position.x > center.x and buttons.SKILL.position.y > center.y,"skill lower right")
-	check(buttons.WAIT.position.x < center.x and buttons.WAIT.position.y > center.y,"wait lower left")
-	check(buttons.CANCEL.position.x < center.x and buttons.CANCEL.position.y < center.y,"cancel upper left")
+	check(not buttons.has("MOVE"),"no move button")
+	check(buttons.size()==4 and not buttons.has("CANCEL") and not buttons.has("CHEST"),"only four actions")
+	for id in app.radial_actions.ORDER:
+		check(buttons[id].position.y+54<center.y,"all buttons wholly above ring center")
 	for id in app.radial_actions.ORDER:
 		check(buttons[id].text.is_empty(),"icon-only command "+id)
 	check(not app.sidebar.get_children().any(func(child):return child is Button and child.text in ["移動","待機","取消選取"]),"no sidebar action duplicates")
 	await capture("radial-01-center")
-	await click_action("MOVE")
-	check(app.action_mode == "MOVE" and not app.radial_actions.visible,"move click collapses ring")
-	check(not p.moved and p.cell == Vector3i.ZERO,"command click never leaks into board movement")
-	check(not app.board.reachable.is_empty(),"move displays reachable area")
-	await key(KEY_ESCAPE)
-	check(app.action_mode == "COMMAND" and app.radial_actions.visible,"escape returns from movement targeting")
 	await click_action("ATTACK")
 	check(app.action_mode == "ATTACK" and not app.radial_actions.visible,"attack collapses ring")
 	await click_at(app.board.global_position+app.board.position_of(p.cell),MOUSE_BUTTON_RIGHT)
@@ -108,18 +101,15 @@ func run() -> void:
 	check(app.action_mode == "SKILL" and not app.radial_actions.visible,"skill collapses ring")
 	await key(KEY_ESCAPE)
 	await capture("radial-02-returned")
-	await key(KEY_M)
-	check(app.action_mode == "MOVE","M shortcut")
-	var destination = Vector3i(1,-1,0)
+	check(not app.board.reachable.is_empty(),"cancel skill restores automatic movement")
+	var destination = Vector3i(0,-2,2)
 	await click_at(app.board.global_position+app.board.position_of(destination))
 	check(app.busy and not app.radial_actions.visible,"menu hidden during movement")
 	await create_timer(0.8).timeout
 	check(p.cell == destination and p.moved,"selected unit moved")
 	check(app.action_mode == "COMMAND" and app.radial_actions.visible,"menu reopens after moving")
 	check(app.radial_actions.anchor_cell == destination,"ring follows new cell")
-	check(buttons.MOVE.disabled,"used movement disabled")
-	await click_action("MOVE")
-	check(app.action_mode == "COMMAND" and p.cell == destination,"disabled move does not activate or leak")
+	check(app.board.reachable.is_empty(),"moved actor has no movement overlay")
 	p.mp = 0
 	app.battle_ui()
 	check(buttons.SKILL.disabled and buttons.SKILL.tooltip_text.contains("MP 不足"),"disabled skill explains cost")
@@ -130,8 +120,10 @@ func run() -> void:
 	root.push_input(motion, true)
 	await create_timer(0.8).timeout
 	await capture("radial-03-disabled")
-	await click_action("CANCEL")
-	check(app.selection.is_empty() and not app.radial_actions.visible and not p.acted,"cancel icon deselects without waiting")
+	await key(KEY_ESCAPE)
+	check(not p.moved and p.cell==Vector3i.ZERO and not p.acted,"Escape undoes move even with tooltip visible")
+	await key(KEY_ESCAPE)
+	check(app.selection.is_empty(),"second Escape deselects")
 	# Opposite and intermediate placements, plus zoom and resize.
 	for fixture in [
 		["left",Vector3i(-4,4,0)],
@@ -160,6 +152,8 @@ func run() -> void:
 	app.select_unit(p.id)
 	await process_frame
 	await click_action("WAIT")
+	check(app.confirm_dialog.visible and not p.acted,"unmoved wait asks confirmation")
+	app.confirm_dialog.confirmed.emit();app.confirm_dialog.hide();await process_frame
 	check(p.acted and app.selection.is_empty() and not app.radial_actions.visible,"wait acts once and closes ring")
 	var another = app.battle.get_unit("player_swordsman_02")
 	app.select_unit(another.id)

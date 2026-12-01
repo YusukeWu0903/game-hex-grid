@@ -45,12 +45,21 @@ static func enemy(template_id: String, index: int, cell: Vector3i) -> Dictionary
 	unit.template_id = template_id
 	return unit
 
+# Derive rates from the loadout so older saves and rewind frames use the same rules.
+static func combat_rates(unit: Dictionary) -> Dictionary:
+	var job = data().jobs.get(unit.get("job",""),{})
+	var rates = {"accuracy":int(job.get("accuracy",100)),"evasion":int(job.get("evasion",0)),"critical":int(job.get("critical",0))}
+	for item_id in unit.get("equipment",{}).values():
+		var gear = data().equipment.get(item_id,{})
+		for key in rates: rates[key]+=int(gear.get(key,0))
+	return rates
+
 static func action(unit: Dictionary, skill: bool = false) -> Dictionary:
 	var job = data().jobs[unit.job]
 	if skill:
 		return job.skill.duplicate(true)
-	return {"name":"魔彈" if unit.job=="mage" else "攻擊", "range_min":int(job.range_min), "range_max":int(job.range_max),
-		"mp_cost":int(job.get("attack_mp_cost",0)), "damage":int(job.get("attack_damage",4)) if unit.faction == "PLAYER" else int(job.get("enemy_damage",3)),"damage_type":job.get("damage_type","physical")}
+	return {"name":job.attack_name, "range_min":int(job.range_min), "range_max":int(job.range_max),
+		"mp_cost":int(job.get("attack_mp_cost",0)), "damage":int(job.attack_damage) if unit.faction == "PLAYER" else int(job.enemy_damage),"damage_type":job.get("damage_type","physical")}
 
 static func item_name(id: String) -> String:
 	return str(data().get("items",{}).get(id,data().get("equipment",{}).get(id,{"name":id})).name)

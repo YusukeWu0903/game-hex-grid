@@ -15,6 +15,7 @@ func redo(map: Dictionary) -> Dictionary:
 	undo_stack.append(map.duplicate(true))
 	return redo_stack.pop_back()
 func paint(map: Dictionary, origin: Vector3i, brush: String, radius: int, fill: bool) -> void:
+	if not Hex.contains(map,origin): return
 	var targets: Array = []
 	if fill:
 		var terrain = map.terrains.get(Hex.key(origin),"PLAIN")
@@ -26,19 +27,19 @@ func paint(map: Dictionary, origin: Vector3i, brush: String, radius: int, fill: 
 			index += 1
 			for d in Hex.DIRECTIONS:
 				var k = Hex.key(c+d)
-				if Hex.inside(c+d,map.radius) and not visited.has(k) and map.terrains.get(k,"PLAIN")==terrain:
+				if Hex.contains(map,c+d) and not visited.has(k) and map.terrains.get(k,"PLAIN")==terrain:
 					visited[k] = true
 					targets.append(c+d)
 	else:
 		for d in Hex.cells(radius):
-			if Hex.inside(origin+d,map.radius): targets.append(origin+d)
+			if Hex.contains(map,origin+d): targets.append(origin+d)
 	for c in targets:
 		var k = Hex.key(c)
 		if brush in ["PLAYER","ENEMY"]:
 			if Hex.terrain_cost(map,c)>0: map.spawnPoints[k] = brush
 		elif brush=="CLEAR": map.spawnPoints.erase(k)
 		else:
-			if brush=="PLAIN": map.terrains.erase(k)
+			if brush=="PLAIN" and not map.get("explicitFootprint",false): map.terrains.erase(k)
 			else: map.terrains[k] = brush
 			if brush in ["WATER","MOUNTAIN"]:
 				map.spawnPoints.erase(k)

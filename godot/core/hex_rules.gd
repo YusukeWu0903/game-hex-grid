@@ -3,10 +3,13 @@ extends RefCounted
 
 const MAX_RADIUS = 24
 const DIRECTIONS = [Vector3i(1,-1,0), Vector3i(1,0,-1), Vector3i(0,1,-1), Vector3i(-1,1,0), Vector3i(-1,0,1), Vector3i(0,-1,1)]
-const TERRAINS = ["PLAIN", "FOREST", "SWAMP", "HILLS", "MOUNTAIN", "WATER"]
+static var terrain_costs: Dictionary = preload("res://core/catalog.gd").data().terrain_costs
 
 static func key(cell: Vector3i) -> String:
 	return "%d,%d,%d" % [cell.x, cell.y, cell.z]
+
+static func coordinate_label(c: Vector3i) -> String:
+	return "(%d, %d)" % [c.x,c.y]
 
 static func cell(value: String) -> Vector3i:
 	var p = value.split(",")
@@ -26,14 +29,21 @@ static func cells(radius: int) -> Array[Vector3i]:
 static func inside(c: Vector3i, radius: int) -> bool:
 	return c.x + c.y + c.z == 0 and maxi(absi(c.x), maxi(absi(c.y), absi(c.z))) <= radius
 
+# Explicit footprints store every tile in terrains, including plains.
+static func contains(map: Dictionary, c: Vector3i) -> bool:
+	return inside(c,int(map.get("radius",0))) and (not map.get("explicitFootprint",false) or map.terrains.has(key(c)))
+
+static func map_cells(map: Dictionary) -> Array[Vector3i]:
+	if not map.get("explicitFootprint",false): return cells(int(map.radius))
+	var result: Array[Vector3i] = []
+	for k in map.terrains: result.append(cell(k))
+	return result
+
 static func terrain_cost(map: Dictionary, c: Vector3i) -> int:
-	if not inside(c, int(map.get("radius", 0))):
+	if not contains(map,c):
 		return -1
 	var terrain = map.get("terrains", {}).get(key(c), "PLAIN")
-	match terrain:
-		"MOUNTAIN", "WATER": return -1
-		"FOREST", "SWAMP", "HILLS": return 2
-		_: return 1
+	return int(terrain_costs.get(terrain,-1))
 
 # Dijkstra is shared by player range, AI destinations and route reconstruction.
 # All costs are logical terrain costs, never screen distances.
@@ -145,6 +155,10 @@ static func validate_map(value: Variant) -> Array[String]:
 	if not (radius is int or radius is float) or float(radius) != floorf(float(radius)) or float(radius) < 1 or float(radius) > MAX_RADIUS:
 		errors.append("地圖半徑必須是 1 至 24 的整數。")
 		return errors
+	if not value.get("explicitFootprint",false) is bool:
+		errors.append("地圖輪廓模式無效。")
+	elif value.get("explicitFootprint",false) and value.get("terrains",{}) == {}:
+		errors.append("不規則地圖至少需要一格。")
 	for field in ["terrains", "spawnPoints"]:
 		var entries = value.get(field)
 		if not entries is Dictionary:
@@ -161,7 +175,7 @@ static func validate_map(value: Variant) -> Array[String]:
 			var c = cell(entry_key)
 			if not inside(c, int(radius)) or key(c) != entry_key:
 				errors.append("座標超界或格式不符：" + entry_key)
-			if field == "terrains" and not TERRAINS.has(entries[entry_key]):
+			if field == "terrains" and not terrain_costs.has(entries[entry_key]):
 				errors.append("未知地形：" + str(entries[entry_key]))
 			if field == "spawnPoints" and not ["PLAYER","ENEMY"].has(entries[entry_key]):
 				errors.append("出生點陣營必須為 PLAYER 或 ENEMY。")

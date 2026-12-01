@@ -9,7 +9,7 @@ func run() -> void:
 	var level = app.store.levels.filter(func(l): return l.levelId=="mission_story")[0]
 	app.begin_deployment(level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	app.story_overlay.reveal()
 	app.story_overlay.advance()
 	await create_timer(0.6).timeout

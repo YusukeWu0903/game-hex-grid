@@ -24,8 +24,8 @@ func capture(name: String) -> void:
 		check(err == OK,"capture " + name)
 
 func press_button(text: String) -> bool:
-	for child in app.sidebar.get_children():
-		if child is Button and child.text == text:
+	for child in app.find_children("*","Button",true,false):
+		if child is Button and child.text == text and child.is_visible_in_tree():
 			await process_frame
 			var position = child.get_global_rect().get_center()
 			var motion = InputEventMouseMotion.new()
@@ -57,13 +57,14 @@ func run() -> void:
 	await process_frame
 	check(app.mode == "MENU","menu opens")
 	await capture("01-menu")
+	app.show_menu(true)
 	check(await press_button("開始部署"),"deployment button wired")
 	check(app.mode == "SQUAD","squad list opens")
 	check(await press_button("確認出戰並部署"),"squad selection confirmed")
 	check(app.mode == "DEPLOYMENT","deployment opens")
 	check(await press_button("自動部署"),"auto deploy button wired")
 	await capture("02-deployment")
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	check(app.mode == "BATTLE" and app.battle.phase == "PLAYER","battle starts")
 	var p = app.battle.units.filter(func(u):return u.faction == "PLAYER")[0]
 	app.select_unit(p.id)
@@ -83,9 +84,9 @@ func run() -> void:
 	await create_timer(0.8).timeout
 	check(not app.busy and p.moved,"movement completes")
 	app.cancel_selection()
-	check(not p.acted and p.moved,"cancel does not wait or undo movement")
+	check(not p.acted and not p.moved,"cancel undoes movement without waiting")
 	app.select_unit(p.id)
-	check(app.move_button.disabled,"move disabled after moving")
+	check(not app.board.reachable.is_empty(),"movement range restored after undo")
 	p.mp = 0
 	app.battle_ui()
 	check(app.skill_button.disabled,"insufficient MP skill visibly disabled")
@@ -113,26 +114,29 @@ func run() -> void:
 	# Interrupt enemy flow with animation active, then start a new battle.
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	app.end_turn()
 	check(app.busy and app.battle.phase == "ENEMY","enemy flow locks player")
 	app.show_menu()
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	await create_timer(1.0).timeout
 	check(app.battle.turn == 1 and app.battle.phase == "PLAYER" and not app.busy,"old callbacks cannot alter restarted battle")
 	# Exercise actual result UI for both terminal outcomes.
 	for u in app.battle.units:
 		if u.faction == "ENEMY": u.hp = 0
 	app.battle.settle()
+	app.battle.end_player_turn()
+	app.battle.next_round()
 	app.after_action()
 	check(app.mode == "RESULT" and app.battle.result == "VICTORY","victory UI")
 	await capture("05-victory")
+	var right=InputEventMouseButton.new();right.button_index=MOUSE_BUTTON_RIGHT;right.pressed=true;root.push_input(right,true);await process_frame
 	check(await press_button("重新部署"),"retry button wired")
 	check(app.battle.phase == "DEPLOYMENT" and app.battle.turn == 1,"retry returns deployment")
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	for u in app.battle.units:
 		if u.faction == "PLAYER": u.hp = 0
 	app.battle.settle()

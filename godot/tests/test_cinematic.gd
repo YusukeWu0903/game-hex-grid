@@ -12,6 +12,9 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 func _initialize() -> void:
+	# This fixture verifies fixed HP / kill / presentation transitions.
+	Catalog.data().combat_rules.hit_min=100
+	Catalog.data().combat_rules.crit_max=0
 	root.size = Vector2i(1440,900)
 	call_deferred("run")
 func capture(name: String) -> void:
@@ -23,7 +26,7 @@ func capture(name: String) -> void:
 func fixture() -> void:
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	app.battle.units = [Catalog.player("player_swordsman_01",Vector3i.ZERO),Catalog.enemy("enemy_swordsman_base",0,Vector3i(1,-1,0))]
 	app.battle_ui()
 func run() -> void:
@@ -94,7 +97,7 @@ func run() -> void:
 	app.select_unit(player.id)
 	app.choose_action("ATTACK")
 	app.on_cell_clicked(enemy.cell,MOUSE_BUTTON_LEFT)
-	check(app.mode == "BATTLE" and app.battle.phase == "RESULT","lethal result waits for presentation")
+	check(app.mode == "BATTLE" and app.battle.result.is_empty(),"last strike waits for round end")
 	app.cinematic.skip()
 	check(app.mode == "RESULT" and app.battle.result == "VICTORY","lethal cinematic then result screen")
 	fixture()
@@ -119,6 +122,31 @@ func run() -> void:
 	app.cinematic.skip()
 	await process_frame
 	check(app.battle.phase == "PLAYER" and app.battle.turn == 2 and not app.busy,"enemy presentation returns to next round")
+	fixture()
+	player=app.battle.units[0]
+	enemy=app.battle.units[1]
+	for mode in ["miss","critical"]:
+		Catalog.data().combat_rules.hit_min=0 if mode=="miss" else 100
+		Catalog.data().combat_rules.hit_max=0 if mode=="miss" else 100
+		Catalog.data().combat_rules.crit_min=100
+		Catalog.data().combat_rules.crit_max=100
+		player.acted=false
+		app.battle.phase="PLAYER"
+		enemy.hp=enemy.max_hp
+		var health=enemy.hp
+		app.select_unit(player.id)
+		app.choose_action("ATTACK")
+		app.on_cell_hovered(enemy.cell)
+		check(app.battle_hud.hover_tip.text.contains("命中後暴擊"),"hover shows conditional critical rate")
+		app.on_cell_clicked(enemy.cell,MOUSE_BUTTON_LEFT)
+		check(app.cinematic.active and app.cinematic.landed==(mode=="critical"),"actual "+mode+" cinematic")
+		app.cinematic.advance(1.25)
+		check((enemy.hp==health)==(mode=="miss"),"HP only falls on hit")
+		await capture("combat-"+mode)
+		app.cinematic.skip()
+		fixture()
+		player=app.battle.units[0]
+		enemy=app.battle.units[1]
 	app.show_menu()
 	app.audio.player.stop()
 	app.queue_free()

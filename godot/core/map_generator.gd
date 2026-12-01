@@ -3,7 +3,7 @@ const Hex = preload("res://core/hex_rules.gd")
 
 static func groups(map: Dictionary, terrain: String = "LAND") -> Array:
 	var pending = {}
-	for c in Hex.cells(map.radius):
+	for c in Hex.map_cells(map):
 		if (terrain == "LAND" and Hex.terrain_cost(map,c)>0) or map.terrains.get(Hex.key(c),"PLAIN") == terrain:
 			pending[c] = true
 	var result = []

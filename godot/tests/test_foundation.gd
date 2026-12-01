@@ -53,7 +53,7 @@ func run() -> void:
 	app.level.mapId = "map_tutorial"
 	app.begin_deployment(app.level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	var foe = app.battle.units.filter(func(u): return u.faction == "ENEMY")[0]
 	var original = app.battle.units.duplicate(true)
 	app.on_cell_clicked(foe.cell,MOUSE_BUTTON_LEFT)

@@ -38,17 +38,34 @@ static func attack_error(actor: Dictionary, target: Dictionary, action: Dictiona
 static func can_attack(actor: Dictionary, target: Dictionary, action: Dictionary) -> bool:
 	return attack_error(actor,target,action).is_empty()
 
-# Revalidate at execution time. A rejected command has no side effects.
-static func apply_attack(actor: Dictionary, target: Dictionary, action: Dictionary) -> Dictionary:
-	if not can_attack(actor,target,action):
-		return {"ok":false, "damage":0}
-	var damage = damage_for(actor,target,action)
-	if damage <= 0 or int(action.get("mp_cost",0)) < 0:
-		return {"ok":false, "damage":0}
-	actor.mp = int(actor.mp) - int(action.get("mp_cost",0))
+static func impact_text(damage: int, landed: bool, critical: bool) -> String:
+	if not landed: return "MISS"
+	return ("暴擊 −%d" if critical else "−%d") % damage
+
+static func forecast(actor: Dictionary, target: Dictionary, action: Dictionary) -> Dictionary:
+	var catalog = preload("res://core/catalog.gd")
+	var rules = catalog.data().combat_rules
+	var offense = catalog.combat_rates(actor)
+	var defense = catalog.combat_rates(target)
+	var hit = clampi(offense.accuracy+int(action.get("accuracy",0))-defense.evasion,rules.hit_min,rules.hit_max)
+	var critical = clampi(offense.critical+int(action.get("critical",0)),rules.crit_min,rules.crit_max)
+	var normal = damage_for(actor,target,action)
+	return {"hit":hit,"critical":critical,"normal_damage":normal,"critical_damage":maxi(1,roundi(normal*rules.crit_multiplier))}
+
+static func roll_damage(actor: Dictionary, target: Dictionary, action: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var odds = forecast(actor,target,action)
+	var landed = rng.randi_range(1,100)<=odds.hit
+	var critical = landed and rng.randi_range(1,100)<=odds.critical
+	var damage = int(odds.critical_damage if critical else odds.normal_damage) if landed else 0
 	target.hp = maxi(0,int(target.hp)-damage)
+	return {"ok":true,"landed":landed,"critical":critical,"damage":damage,"killed":target.hp==0}
+
+static func apply_attack(actor: Dictionary, target: Dictionary, action: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	if not can_attack(actor,target,action) or action.get("effect","")=="guard" or int(action.get("mp_cost",0))<0:
+		return {"ok":false,"damage":0}
+	actor.mp -= int(action.get("mp_cost",0))
 	actor.acted = true
-	return {"ok":true, "damage":damage, "killed":target.hp == 0}
+	return roll_damage(actor,target,action,rng)
 
 static func validate_deployment(map: Dictionary, units: Array) -> Array[String]:
 	var errors: Array[String] = []
@@ -118,6 +135,7 @@ static func plan_ai(map: Dictionary, actor: Dictionary, units: Array, action: Di
 	var reachable = Hex.search(map,actor.cell,int(actor.get("movement",0)),occupied(units,str(actor.id)))
 	var best = {}
 	var best_score = -INF
+	var attack_scores = {}
 	for cell_key in reachable.costs:
 		var destination = Hex.cell(cell_key)
 		var spent = int(reachable.costs[cell_key])
@@ -128,10 +146,14 @@ static func plan_ai(map: Dictionary, actor: Dictionary, units: Array, action: Di
 			var score = -float(distance) * 10.0 - spent
 			var target_id = ""
 			if can_attack(candidate,target,action):
-				# Favor a legal attack, then a kill, then low movement expenditure.
-				score = 10000.0 - spent * 10.0 - float(target.hp)
-				if int(target.hp) <= int(action.get("damage",0)):
-					score += 1000.0
+				if not attack_scores.has(target.id):
+					var odds = forecast(actor,target,action)
+					var crit = odds.critical/100.0
+					var hit = odds.hit/100.0
+					var expected = hit*((1.0-crit)*mini(target.hp,odds.normal_damage)+crit*mini(target.hp,odds.critical_damage))
+					var lethal = hit*((1.0-crit)*int(odds.normal_damage>=target.hp)+crit*int(odds.critical_damage>=target.hp))
+					attack_scores[target.id]=10000.0+1000.0*lethal+10.0*expected-float(target.hp)
+				score = attack_scores[target.id]-spent*10.0
 				target_id = str(target.id)
 			elif distance < int(action.get("range_min",1)):
 				score -= 100.0
@@ -196,7 +218,7 @@ static func threat_cells(map: Dictionary, actor: Dictionary, units: Array, actio
 		var origin = Hex.cell(origin_key)
 		for offset in offsets:
 			var target: Vector3i = origin+offset
-			if Hex.inside(target,int(map.radius)):
+			if Hex.contains(map,target):
 				result[Hex.key(target)] = true
 	return result
 

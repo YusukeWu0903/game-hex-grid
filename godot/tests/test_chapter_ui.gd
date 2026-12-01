@@ -31,18 +31,18 @@ func open_chest() -> void:
 	var id = app.battle.allowed_ids[0]
 	app.battle.get_unit(id).cell = Vector3i.ZERO
 	app.selection = id
-	app.action_mode = "CHEST"
-	app.on_cell_clicked(Vector3i.ZERO,MOUSE_BUTTON_LEFT)
+	app.wait_selected()
 func deploy() -> void:
 	click("確認出戰並部署")
 	app.battle.auto_deploy()
 	app.refresh_deployment()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 func run() -> void:
 	app = load("res://scenes/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	level = app.store.levels.filter(func(l): return l.levelId=="chapter_treasure")[0]
+	app.story_overlay.motion_enabled = false
 	Chapter.enter(app,level)
 	check(app.mode=="INTRO" and app.board.units.is_empty() and app.busy,"intro before roster")
 	check(Chapter.entry(app).stage=="INTRO","intro checkpoint")
@@ -71,7 +71,7 @@ func run() -> void:
 	check(app.mode=="DEPLOYMENT" and app.battle.units.size()==deployed.size(),"restore exact deployment count")
 	for unit in deployed: check(app.battle.get_unit(unit.id).cell==unit.cell,"restore position "+unit.id)
 	await capture("chapter-deploy")
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	check(app.mode=="BATTLE" and not app.story_overlay.visible,"deployment to battle without repeated intro")
 	check(Chapter.entry(app).is_empty(),"prebattle checkpoint consumed")
 	open_chest()
@@ -95,6 +95,8 @@ func run() -> void:
 	check(app.story_overlay.visible,"rewind chest story repeats")
 	app.story_overlay.finish()
 	kill_enemies()
+	app.battle.end_player_turn()
+	app.battle.next_round()
 	app.after_action()
 	check(app.mode=="RESULT" and app.battle.settled,"victory settlement")
 	check(app.party.inventory.get("border_relic")==1,"one treasure awarded")
@@ -121,8 +123,20 @@ func run() -> void:
 	open_chest()
 	check(app.story_overlay.visible and not app.battle.settled,"last chest story before settlement")
 	app.story_overlay.finish()
+	app.battle.end_player_turn()
+	app.battle.next_round()
+	app.after_action()
 	check(app.battle.settled,"last chest then settles")
-	click("確認結算，觀看結尾")
+	await process_frame
+	await process_frame
+	var presentation=app.battle_hud.modal.find_child("VictoryPresentation",true,false)
+	check(presentation!=null,"chapter uses staged victory")
+	presentation.next_stage();presentation.next_stage()
+	await process_frame
+	var advance=presentation.find_child("ResultContinue",true,false)
+	check(advance!=null and not advance.disabled,"settled chapter can continue")
+	advance.pressed.emit()
+	check(app.mode=="ENDING" and app.story_overlay.visible,"staged result leads to ending")
 	app.story_overlay.finish()
 	Chapter.enter(app,level)
 	app.story_overlay.finish()

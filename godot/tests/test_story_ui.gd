@@ -25,10 +25,11 @@ func run() -> void:
 	app = load("res://scenes/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
+	app.story_overlay.motion_enabled = false
 	var level = app.store.levels.filter(func(l): return l.levelId=="mission_story")[0]
 	app.begin_deployment(level)
 	app.battle.auto_deploy()
-	app.start_battle()
+	app.phase_banners_enabled=false;app.start_battle()
 	var d = app.story_overlay
 	check(d.visible and app.busy and app.board.camera_locked,"opening owns controls")
 	check(not d.nameplate.visible and not d.portrait.visible,"narration")

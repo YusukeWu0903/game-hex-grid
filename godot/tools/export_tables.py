@@ -12,6 +12,13 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 SCHEMA = {
+    '戰鬥規則':['id','命中下限（%）','命中上限（%）','暴擊下限（%）','暴擊上限（%）','暴擊傷害倍率'],
+    '地形規則':['id','移動成本'],
+    '職業戰術':['id','普攻名稱','敵方策略','敵方立繪'],
+    '角色美術':['id','整備對話立繪','清單頭像','原畫朝向'],
+    '城鎮情報': ['id','名稱','區段ID','關卡ID'],
+    '戰役任務': ['id', '名稱', '地圖ID', '勝利條件', '前置關卡', '出戰上限', '敵人ID', '敵軍等級', '目標期限（回合）', '寶箱座標', '寶物ID', 'q', 'r', '抵達角色ID', '首通物品ID', '首通數量', '任務情報','候選角色','必出角色','保護角色','敗北條件','目標半徑','難度'],
+    '戰役據點':['id','模型','世界X','世界Z','連接據點'],
     '劇情區段': ['id','名稱','說明'],
     '關卡流程': ['id','名稱','地圖ID','寶箱座標','寶物ID','出戰上限'],
     '劇情事件': ['id','關卡ID','觸發','回合','角色ID','q','r','半徑','區段ID'],
@@ -19,11 +26,11 @@ SCHEMA = {
     '成長': ['id','HP百分點','MP百分點','物攻百分點','魔攻百分點','物防百分點','魔防百分點'],
     '等級': ['id','等級','累積經驗'],
     '經驗獎勵': ['id','經驗'],
-    '職業': ['id','名稱','移動力','最大MP','最小射程','最大射程','傷害類型','物防','魔防','技能ID','普攻威力','敵方普攻威力','普攻MP'],
-    '技能': ['id','名稱','最小射程','最大射程','MP消耗','威力','傷害類型','半徑','效果','防守加成'],
+    '職業': ['id','名稱','移動力','最大MP','最小射程','最大射程','傷害類型','物防','魔防','技能ID','普攻威力','敵方普攻威力','普攻MP','基礎命中率（%）','基礎閃避率（%）','基礎暴擊率（%）'],
+    '技能': ['id','名稱','最小射程','最大射程','MP消耗','威力','傷害類型','半徑','效果','防守加成','命中修正（百分點）','暴擊修正（百分點）'],
     '角色': ['id','名稱','職業ID','最大HP'],
     '敵人': ['id','名稱','職業ID','最大HP','掉落表ID'],
-    '裝備': ['id','名稱','欄位','可用職業','攻擊','魔攻','物防','魔防','HP加成','MP加成'],
+    '裝備': ['id','名稱','欄位','可用職業','攻擊','魔攻','物防','魔防','HP加成','MP加成','命中修正（百分點）','閃避修正（百分點）','暴擊修正（百分點）'],
     '道具': ['id','名稱','回復HP','回復MP','使用距離'],
     '掉落': ['表ID','物品ID','機率','最少數量','最多數量'],
     '寶箱': ['id','名稱','掉落表ID'],
@@ -67,9 +74,10 @@ def read_xlsx(path):
                     else: value = ''
                     values[col-1] = value
                 rows[int(row.attrib['r'])] = values
-            headers = [rows.get(1,{}).get(i,'') for i in range(len(SCHEMA[name]))]
-            if headers != SCHEMA[name]: raise TableError(f'{name} 第 1 列：欄位不符，應為 {SCHEMA[name]}')
-            result[name] = [(n,[values.get(i,'') for i in range(len(headers))]) for n,values in rows.items() if n>1 and any(v!='' for v in values.values())]
+            columns = {label:i for i,label in rows.get(1,{}).items() if label}
+            if len(columns)!=len(rows.get(1,{})) or set(columns)!=set(SCHEMA[name]):
+                raise TableError(f'{name} 第 1 列：欄位缺少、重複或無法辨識，應包含 {SCHEMA[name]}')
+            result[name] = [(n,[values.get(columns[key],'') for key in SCHEMA[name]]) for n,values in rows.items() if n>1 and any(v!='' for v in values.values())]
     missing = set(SCHEMA)-set(result)
     if missing: raise TableError('缺少工作表：'+','.join(sorted(missing)))
     return result
@@ -81,8 +89,14 @@ def compile_tables(tables):
     d['dialogues'] = {}
     d['dialogue_sections'] = {}
     d['chapter_rules'] = {}
+    d['campaign'] = {}
+    d['landmarks'] = {}
+    d['town_intel'] = {}
     levels = {}
     skills = {}
+    tactics = {}
+    d['character_art'] = {}
+    d['terrain_costs'] = {}
     loc = {}
     def fail(sheet,row,text): raise TableError(f'{sheet} 第 {row} 列：{text}')
     def number(v,s,r,lo=0,hi=999,integer=True):
@@ -101,7 +115,52 @@ def compile_tables(tables):
                 loc[sheet,id] = row
             if '名稱' in v and (not isinstance(v['名稱'],str) or not v['名稱'].strip()): fail(sheet,row,'名稱不可空白')
             n = lambda key,lo=0,hi=999: number(v[key],sheet,row,lo,hi)
-            if sheet=='劇情區段':
+            if sheet=='戰鬥規則':
+                if id!='standard': fail(sheet,row,'戰鬥規則 ID 應為 standard')
+                rules=dict(hit_min=n('命中下限（%）',0,100),hit_max=n('命中上限（%）',0,100),crit_min=n('暴擊下限（%）',0,100),crit_max=n('暴擊上限（%）',0,100),crit_multiplier=number(v['暴擊傷害倍率'],sheet,row,1,10,False))
+                if rules['hit_min']>rules['hit_max'] or rules['crit_min']>rules['crit_max']: fail(sheet,row,'下限不可大於上限')
+                d['combat_rules']=rules
+            elif sheet=='角色美術':
+                if v['原畫朝向'] not in ('LEFT','RIGHT'): fail(sheet,row,'朝向須為 LEFT 或 RIGHT')
+                art={'facing':v['原畫朝向']}
+                for field,key in [('整備對話立繪','portrait'),('清單頭像','face')]:
+                    path=v[field]
+                    if not isinstance(path,str) or not re.fullmatch(r'assets/(?:[a-z0-9_]+/)+[a-z0-9_-]+[.](?:webp|png)',path) or not (Path(__file__).resolve().parents[1]/path).is_file():
+                        fail(sheet,row,'找不到圖檔：'+str(path))
+                    art[key]='res://'+path
+                d['character_art'][id]=art
+            elif sheet=='地形規則':
+                cost=n('移動成本',-1,99)
+                if cost==0: fail(sheet,row,'移動成本應為正整數或 -1')
+                d['terrain_costs'][id.upper()]=cost
+            elif sheet=='職業戰術':
+                if not isinstance(v['普攻名稱'],str) or not v['普攻名稱'].strip() or v['敵方策略'] not in ('normal','prefer_skill','guard_on_miss'):
+                    fail(sheet,row,'普攻名稱或敵方策略無效')
+                portrait=identity(v['敵方立繪'],sheet,row)
+                if not (Path(__file__).resolve().parents[1]/'assets/portraits'/f'{portrait}.png').is_file(): fail(sheet,row,'敵方立繪不存在')
+                tactics[id]={'enemy_portrait':portrait,'attack_name':v['普攻名稱'],'ai_policy':v['敵方策略']}
+            elif sheet=='城鎮情報':
+                d['town_intel'][id] = dict(name=v['名稱'],section=identity(v['區段ID'],sheet,row),mission=identity(v['關卡ID'],sheet,row))
+            elif sheet=='戰役據點':
+                if v['模型'] not in ('town','tower','ruin','bridge','outpost'): fail(sheet,row,'未知據點模型')
+                d['landmarks'][id]=dict(model=v['模型'],x=number(v['世界X'],sheet,row,-11,11,False),z=number(v['世界Z'],sheet,row,-7,7,False),links=v['連接據點'].split(',') if v['連接據點'] else [])
+            elif sheet=='戰役任務':
+                objectives={'全滅敵軍':'ANNIHILATION','取得寶物並全滅敵軍':'CHEST_AND_ALL','指定角色抵達':'REACH'}
+                if v['難度'] not in ('入門','標準','進階','高難度'): fail(sheet,row,'難度請使用下拉選單的分級')
+                if v['敗北條件']!='我方全滅': fail(sheet,row,'敗北條件須為我方全滅；另可指定保護角色')
+                if v['勝利條件'] not in objectives: fail(sheet,row,'戰役勝利條件無效')
+                mid=identity(v['地圖ID'],sheet,row)
+                mp=Path(__file__).resolve().parents[1]/'data/maps'/f'{mid}.json'
+                if not mp.is_file(): fail(sheet,row,'戰役地圖不存在')
+                enemies=str(v['敵人ID']).split(',')
+                try: enemy_levels=[int(x) for x in str(v['敵軍等級']).split(',')]
+                except ValueError: fail(sheet,row,'敵軍等級須為逗號分隔整數')
+                if len(enemy_levels)!=len(enemies) or any(x<1 or x>20 for x in enemy_levels): fail(sheet,row,'敵軍等級與數量不符或超出 1–20')
+                q=n('q',-24,24);r=n('r',-24,24)
+                d['campaign'][id]=dict(name=v['名稱'],map_id=mid,win=objectives[v['勝利條件']],difficulty=v['難度'],previous=v['前置關卡'],deploy_limit=n('出戰上限',1,5),enemies=enemies,enemy_levels=enemy_levels,turn_limit=n('目標期限（回合）',1,999) if v['目標期限（回合）']!='' else 0,chest=v['寶箱座標'],treasure=v['寶物ID'],goal=[q,r,-q-r],goal_unit=v['抵達角色ID'],reward=v['首通物品ID'],reward_count=n('首通數量',1,99),brief=v['任務情報'],goal_radius=n('目標半徑',0,6),loss='PLAYER_DEATH')
+                for key,col in [('pool','候選角色'),('required','必出角色'),('protected','保護角色')]:
+                    d['campaign'][id][key]=v[col].split(',') if v[col] else []
+            elif sheet=='劇情區段':
                 if not isinstance(v['說明'],str): fail(sheet,row,'說明須為文字')
                 d['dialogue_sections'][id]={'name':v['名稱'],'description':v['說明']}
             elif sheet=='關卡流程':
@@ -122,7 +181,7 @@ def compile_tables(tables):
                 portrait=v['立繪']
                 if portrait:
                     identity(portrait,sheet,row)
-                    if not (Path(__file__).resolve().parents[1]/'assets/portraits'/f'{portrait}.png').is_file(): fail(sheet,row,'找不到已採用立繪：'+portrait)
+                    if portrait not in d['character_art'] and not (Path(__file__).resolve().parents[1]/'assets/portraits'/f'{portrait}.png').is_file(): fail(sheet,row,'找不到已採用立繪：'+portrait)
                 d['dialogues'].setdefault(sid,[]).append(dict(id=id,order=n('順序',1,999),speaker=v['說話者'],portrait=portrait,side=v['位置'],text=v['台詞']))
             elif sheet=='成長':
                 d['progression']['growth'][id] = {field:n(key,0,1000) for field,key in zip(['max_hp','max_mp','attack_bonus','magic_bonus','defense','resistance'],SCHEMA[sheet][1:])}
@@ -132,9 +191,9 @@ def compile_tables(tables):
                 levels[lv]=n('累積經驗',0,999999)
             elif sheet=='經驗獎勵': d['progression']['rewards'][id]=n('經驗',0,9999)
             elif sheet=='職業':
-                d['jobs'][id]={'name':v['名稱'],'movement':n('移動力',1,12),'max_mp':n('最大MP'),'range_min':n('最小射程',0,12),'range_max':n('最大射程',1,12),'damage_type':v['傷害類型'],'defense':n('物防',0,100),'resistance':n('魔防',0,100),'skill_id':v['技能ID'],'attack_damage':n('普攻威力',1,100),'enemy_damage':n('敵方普攻威力',1,100),'attack_mp_cost':n('普攻MP',0,100)}
+                d['jobs'][id]={'accuracy':n('基礎命中率（%）',0,100),'evasion':n('基礎閃避率（%）',0,100),'critical':n('基礎暴擊率（%）',0,100),'name':v['名稱'],'movement':n('移動力',1,12),'max_mp':n('最大MP'),'range_min':n('最小射程',0,12),'range_max':n('最大射程',1,12),'damage_type':v['傷害類型'],'defense':n('物防',0,100),'resistance':n('魔防',0,100),'skill_id':v['技能ID'],'attack_damage':n('普攻威力',1,100),'enemy_damage':n('敵方普攻威力',1,100),'attack_mp_cost':n('普攻MP',0,100)}
             elif sheet=='技能':
-                skills[id]={'id':id,'name':v['名稱'],'range_min':n('最小射程',0,12),'range_max':n('最大射程',0,12),'mp_cost':n('MP消耗'),'damage':n('威力',0,100),'damage_type':v['傷害類型'],'radius':n('半徑',0,3),'effect':v['效果'],'guard':n('防守加成',0,100)}
+                skills[id]={'accuracy':n('命中修正（百分點）',-100,100),'critical':n('暴擊修正（百分點）',-100,100),'id':id,'name':v['名稱'],'range_min':n('最小射程',0,12),'range_max':n('最大射程',0,12),'mp_cost':n('MP消耗'),'damage':n('威力',0,100),'damage_type':v['傷害類型'],'radius':n('半徑',0,3),'effect':v['效果'],'guard':n('防守加成',0,100)}
             elif sheet in ('角色','敵人'):
                 entry={'id':id,'name':v['名稱'],'job':v['職業ID'],'max_hp':n('最大HP',1,999)}
                 if sheet=='角色': d['roster'].append(entry)
@@ -142,7 +201,7 @@ def compile_tables(tables):
                     entry['loot_table']=v['掉落表ID']
                     d['enemies'][id]=entry
             elif sheet=='裝備':
-                d['equipment'][id]={'name':v['名稱'],'slot':v['欄位'],'jobs':str(v['可用職業']).split('|'),'attack':n('攻擊',0,100),'magic':n('魔攻',0,100),'defense':n('物防',0,100),'resistance':n('魔防',0,100),'hp':n('HP加成'),'mp':n('MP加成')}
+                d['equipment'][id]={'accuracy':n('命中修正（百分點）',-100,100),'evasion':n('閃避修正（百分點）',-100,100),'critical':n('暴擊修正（百分點）',-100,100),'name':v['名稱'],'slot':v['欄位'],'jobs':str(v['可用職業']).split('|'),'attack':n('攻擊',0,100),'magic':n('魔攻',0,100),'defense':n('物防',0,100),'resistance':n('魔防',0,100),'hp':n('HP加成'),'mp':n('MP加成')}
             elif sheet=='道具':
                 d['items'][id]={'name':v['名稱'],'hp':n('回復HP'),'mp':n('回復MP'),'range':n('使用距離',0,1)}
                 if n('回復HP')+n('回復MP')==0: fail(sheet,row,'道具至少回復一種資源')
@@ -158,7 +217,12 @@ def compile_tables(tables):
                 gear[v['欄位']]=v['裝備ID']
     def ref(value,collection,s,r):
         if value not in collection: fail(s,r,'未知引用：'+str(value))
+    if 'combat_rules' not in d: raise TableError('缺少戰鬥規則 standard')
+    if set(tactics)!=set(d['jobs']): raise TableError('職業戰術須涵蓋每個職業')
+    if set(d['character_art'])!={actor['id'] for actor in d['roster']}: raise TableError('角色美術須涵蓋每名角色')
+    if not {'PLAIN','FOREST','SWAMP','HILLS','MOUNTAIN','WATER'}<=set(d['terrain_costs']): raise TableError('地形規則缺少內建地形')
     for id,job in d['jobs'].items():
+        job.update(tactics[id])
         row=loc['職業',id]
         sid=job.pop('skill_id');ref(sid,skills,'職業',row);job['skill']=skills[sid]
         if job['range_min']>job['range_max'] or job['damage_type'] not in ('physical','magic'): fail('職業',row,'射程或傷害類型無效')
@@ -211,6 +275,40 @@ def compile_tables(tables):
         events=[event for event in d['dialogue_events'] if event['level_id']==cid]
         if not {'INTRO','CHEST','DEFEAT','OUTRO'}<={event['trigger'] for event in events}: raise TableError('關卡流程缺少開場、開箱、失敗或結尾事件')
         if not any(event['trigger']=='CHEST' and f"{event['q']},{event['r']},{-event['q']-event['r']}"==chapter['chest'] for event in events): raise TableError('開箱事件必須對應任務寶箱')
+    for cid,node in d['campaign'].items():
+        row=loc['戰役任務',cid]
+        pool=node['pool']
+        mandatory=set(node['required']+node['protected'])
+        if node['loss']!='PLAYER_DEATH' or not set(pool)<=set(roster) or not mandatory<=set(pool): fail('戰役任務',row,'敗北規則或角色清單無效')
+        if any(len(node[k])!=len(set(node[k])) for k in ('pool','required','protected')) or not len(mandatory)<=node['deploy_limit']<=len(pool): fail('戰役任務',row,'名單重複或出戰上限錯誤')
+        if cid in d['chapter_rules']: fail('戰役任務',row,'戰役 ID 不得與自由關卡相同')
+        if node['previous']: ref(node['previous'],d['campaign'],'戰役任務',row)
+        ref(node['reward'],{**d['items'],**d['equipment']},'戰役任務',row)
+        for enemy in node['enemies']: ref(enemy,d['enemies'],'戰役任務',row)
+        mp=json.loads((Path(__file__).resolve().parents[1]/'data/maps'/f"{node['map_id']}.json").read_text(encoding='utf8'))
+        if list(mp['spawnPoints'].values()).count('PLAYER')<node['deploy_limit'] or list(mp['spawnPoints'].values()).count('ENEMY')<len(node['enemies']): fail('戰役任務',row,'出生格不足')
+        triggers={e['trigger'] for e in d['dialogue_events'] if e['level_id']==cid}
+        if not {'INTRO','OUTRO','DEFEAT'}<=triggers: fail('戰役任務',row,'缺少開場、結尾或失敗劇情')
+        if node['win']=='REACH':
+            ref(node['goal_unit'],roster,'戰役任務',row)
+            key=','.join(map(str,node['goal']))
+            if max(abs(x) for x in node['goal'])>mp['radius'] or (mp.get('explicitFootprint') and key not in mp['terrains']) or mp['terrains'].get(key,'PLAIN') in ('MOUNTAIN','WATER'): fail('戰役任務',row,'撤離目標必須是可走格')
+            if node['goal_unit'] not in mandatory: fail('戰役任務',row,'必出人數超過上限')
+        if node['win']=='CHEST_AND_ALL':
+            ref(node['treasure'],d['equipment'],'戰役任務',row)
+            chest=d['chest_tables'].get(mp.get('chests',{}).get(node['chest']),{})
+            if not any(x['item']==node['treasure'] and x['chance']==1 and x['min']>=1 for x in d['loot_tables'].get(chest.get('loot_table'),[])): fail('戰役任務',row,'任務寶箱必須保證取得寶物')
+            if not any(e['level_id']==cid and e['trigger']=='CHEST' and f"{e['q']},{e['r']},{-e['q']-e['r']}"==node['chest'] for e in d['dialogue_events']): fail('戰役任務',row,'缺少對應寶箱劇情')
+        seen=set();cursor=cid
+        while cursor:
+            if cursor in seen: fail('戰役任務',row,'前置關卡形成循環')
+            seen.add(cursor);cursor=d['campaign'][cursor]['previous']
+    if set(d['landmarks'])!=set(d['campaign'])|{'town'}: raise TableError('每個戰役任務與城鎮都需要據點')
+    for lid,point in d['landmarks'].items():
+        for destination in point['links']: ref(destination,d['landmarks'],'戰役據點',loc['戰役據點',lid])
+    for tid,report in d['town_intel'].items():
+        ref(report['section'],d['dialogues'],'城鎮情報',loc['城鎮情報',tid])
+        ref(report['mission'],d['campaign'],'城鎮情報',loc['城鎮情報',tid])
     return d
 
 def export(source,destination,check_only=False):
@@ -218,7 +316,7 @@ def export(source,destination,check_only=False):
     # Preserve built-in map/level references before replacing the valid runtime data.
     root=Path(__file__).resolve().parents[1]
     baseline=json.loads((root/'data/catalog.json').read_text(encoding='utf-8'))
-    for key in ('jobs','enemies','items','equipment','chest_tables'):
+    for key in ('jobs','enemies','items','equipment','chest_tables','campaign','town_intel'):
         missing=set(baseline.get(key,{}))-set(data[key])
         if missing:raise TableError(f'{key}：請保留既有 ID（舊存檔可能引用）：{sorted(missing)}')
     if not {r['id'] for r in baseline['roster']} <= {r['id'] for r in data['roster']}:raise TableError('請保留既有角色 ID')
