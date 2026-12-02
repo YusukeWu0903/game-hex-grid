@@ -106,6 +106,7 @@ static func resource_row(parent,title:String,current:int,maximum:int,y:int,color
 
 static func render(body,unit:Dictionary,experience:Dictionary,in_battle:bool):
 	var frame=Control.new()
+	frame.clip_contents=true
 	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(frame)
 	var sheet=Control.new()

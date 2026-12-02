@@ -14,6 +14,9 @@ func _initialize() -> void:
 	root.size = Vector2i(1440,900)
 	call_deferred("run")
 func find_button(caption: String):
+	if is_instance_valid(app.sortie):
+		for b in app.sortie.find_children("*","Button",true,false):
+			if b.text==caption or b.accessibility_name==caption:return b
 	for child in app.sidebar.get_children():
 		if child is BaseButton and child.text.begins_with(caption): return child
 	return null
@@ -22,7 +25,7 @@ func click(caption: String) -> void:
 	check(button!=null,"button exists "+caption)
 	if button==null: return
 	await process_frame
-	app.sidebar.get_parent().ensure_control_visible(button)
+	if app.sidebar.is_ancestor_of(button):app.sidebar.get_parent().ensure_control_visible(button)
 	await process_frame
 	var at = button.get_global_rect().get_center()
 	var move = InputEventMouseMotion.new()
@@ -45,6 +48,30 @@ func run() -> void:
 	root.add_child(app)
 	await process_frame
 	var level = app.store.levels.filter(func(l): return l.levelId=="mission_survive")[0]
+	var escort=preload("res://core/campaign.gd").level("campaign_lynn")
+	MissionUI.open(app,escort)
+	await capture("escort-muster")
+	var large=level.duplicate(true)
+	for i in range(4):
+		var actor=Catalog.roster()[0].duplicate(true)
+		actor.id="test_reserve_%d" % i
+		actor.name="後備%d" % i
+		Catalog.roster().append(actor)
+		large.playerIds.append(actor.id)
+	app.show_menu()
+	MissionUI.open(app,large)
+	await click("›")
+	check(find_button("後備0").disabled,"page two shares full squad limit")
+	await capture("muster-page-two")
+	await click("‹")
+	await click("羅伊")
+	await click("›")
+	check(not find_button("後備0").disabled,"page two unlocks after page one deselection")
+	await click("後備0")
+	await click("‹")
+	check(find_button("羅伊").disabled and app.squad_ids.has("test_reserve_0"),"cross-page replacement persists")
+	for i in range(4):Catalog.roster().pop_back()
+	app.show_menu()
 	MissionUI.open(app,level)
 	await process_frame
 	check(app.mode=="SQUAD" and app.squad_ids.size()==5,"five preselected from eight")

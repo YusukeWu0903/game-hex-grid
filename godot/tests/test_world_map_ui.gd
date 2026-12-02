@@ -7,7 +7,12 @@ var failures=0
 func check(ok: bool,title: String) -> void:
 	checks+=1
 	if not ok: failures+=1; push_error(title)
-func _initialize() -> void: call_deferred("run")
+func _initialize() -> void:
+	if OS.get_environment("HEX_TACTICS_TEST_DIR").is_empty() or OS.get_environment("HEX_TACTICS_DATA_DIR").is_empty():
+		push_error("World map UI test requires isolated output and save directories.")
+		quit(2)
+		return
+	call_deferred("run")
 func capture(name: String) -> void:
 	for i in range(3): await process_frame
 	if DisplayServer.get_name()=="headless": return
@@ -73,6 +78,12 @@ func run() -> void:
 	await click_at(hub.markers.town.get_global_rect().get_center())
 	check(hub.town_mode and hub.scenery.town.visible and not hub.scenery.world.visible,"enter town")
 	await capture("town")
+	preload("res://ui/hub_panels.gd").journal(hub)
+	await capture("journal-empty")
+	hub.close_sheet()
+	preload("res://ui/hub_panels.gd").settings(hub)
+	await capture("settings")
+	hub.close_sheet()
 	await click_at(hub.markers.tavern.get_global_rect().get_center())
 	await capture("tavern")
 	hub.talk("intel_ruins")
@@ -85,7 +96,9 @@ func run() -> void:
 	check(not Campaign.unlocked("campaign_treasure",app.party.campaign),"rumor does not bypass unlock")
 	var stamp=FileAccess.get_modified_time(app.party.path)
 	check(app.party.learn_intel("intel_ruins").is_empty() and FileAccess.get_modified_time(app.party.path)==stamp,"repeat rumor no write")
-	hub.close_town()
+	check(hub.back.get_global_rect().get_center().x>hub.size.x*0.8,"town return is in upper right")
+	await click_at(hub.back.get_global_rect().get_center())
+	check(not hub.town_mode and hub.scenery.world.visible and not hub.info.visible,"pointer click exits tavern and returns to world")
 	check(hub.discovered("campaign_treasure") and hub.markers.campaign_treasure.text.contains("中央"),"map reveals reported landmark")
 	hub.select_mission("campaign_treasure")
 	var disabled=false
@@ -96,6 +109,9 @@ func run() -> void:
 	root.size=Vector2i(1100,720)
 	hub.info.hide()
 	await capture("world-1100")
+	preload("res://ui/hub_panels.gd").journal(hub)
+	await capture("journal")
+	hub.close_sheet()
 	hub.select_mission("campaign_rally")
 	for child in hub.content.get_children():
 		if child is Button and child.text=="進入關卡": child.pressed.emit(); break
@@ -108,6 +124,7 @@ func run() -> void:
 	hub.open_town()
 	hub.markers.barracks.pressed.emit()
 	check(hub.info.visible,"barracks opens anchored action menu")
+	await capture("barracks")
 	preload("res://ui/hub_panels.gd").party(hub)
 	check(hub.modal.visible and hub.visible,"equipment opens game overlay")
 	await capture("party-overlay")

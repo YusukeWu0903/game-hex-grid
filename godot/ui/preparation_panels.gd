@@ -143,8 +143,8 @@ static func presets(hub, original: String = "", ids: Array = [], draft_name: Str
   presets(hub,"",[],"","已刪除。" if failure.is_empty() else failure)),hub.app,original.is_empty() or not hub.app.party.error.is_empty())
  button(actions,"返回隊伍",func():party(hub),hub.app)
  text(body,message if hub.app.party.error.is_empty() else hub.app.party.error,16)
-static func squad_presets(app):
- var paper=PanelContainer.new();paper.add_theme_stylebox_override("panel",Chrome.surface(Color("ddd4c1"),Color("82755e80")));app.sidebar.add_child(paper)
+static func squad_presets(app,parent):
+ var paper=PanelContainer.new();paper.add_theme_stylebox_override("panel",Chrome.surface(Color("ddd4c1"),Color("82755e80")));parent.add_child(paper)
  var section=VBoxContainer.new();section.name="SquadPresets";paper.add_child(section);Chrome.apply(section)
  text(section,"套用編隊預設",18)
  if app.party.squad_presets.is_empty():
@@ -167,6 +167,7 @@ static func squad_presets(app):
  var note=text(section,"符合本關限制。" if errors.is_empty() else "\n".join(errors),14);note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  var apply=button(section,"套用至本關",func():
   if not Prep.preset_errors(app.squad_config,draft).is_empty():return
+  app.sortie.presets_open=false
   app.squad_ids=draft.duplicate();app.remove_meta("preset_title");app.remove_meta("preset_draft")
   load("res://ui/mission_ui.gd").render(app),app,not errors.is_empty())
  apply.name="ApplySquadPreset"

@@ -33,6 +33,7 @@ const Saves = preload("res://core/battle_save.gd")
 const Cinematic = preload("res://ui/combat_cinematic.gd")
 const RadialActions = preload("res://ui/radial_actions.gd")
 
+var campaign_directory=""
 var preferences
 var settings_timer: Timer
 var store
@@ -61,8 +62,14 @@ var status_label: Label
 var detail_label: Label
 var message_label: Label
 var context_label: Label
+var sortie
 var mode = "MENU":
 	set(next):
+		if next!="SQUAD" and is_instance_valid(sortie):
+			remove_child(sortie)
+			sortie.queue_free()
+			sortie=null
+			shell_root.show()
 		mode=next
 		if is_instance_valid(audio): audio.scene_changed(next)
 var inspected_id = ""
@@ -112,7 +119,8 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	get_window().min_size = Vector2i(1100,720)
 	store = Store.new()
-	party = Party.new(store.storage_path.get_base_dir().path_join("party.json"))
+	if campaign_directory.is_empty():campaign_directory=store.storage_path.get_base_dir()
+	party = Party.new(campaign_directory.path_join("party.json"))
 	preferences = Preferences.new(store.storage_path.get_base_dir().path_join("settings.json"))
 	reduced_motion = preferences.values.reduced_motion
 	combat_cinematics = preferences.values.cinematics
@@ -141,11 +149,12 @@ func _ready() -> void:
 	if not preferences.error.is_empty():
 		notice(preferences.error)
 	set_process_unhandled_key_input(true)
-	for arg in OS.get_cmdline_user_args():
+	for arg in OS.get_cmdline_user_args() if not get_tree().has_meta("mission_shortcut_used") else []:
 		if arg.begins_with("--mission="):
 			var id=arg.trim_prefix("--mission=")
 			if Campaign.has(id) and Campaign.unlocked(id,party.campaign):
 				campaign_hub.hide()
+				get_tree().set_meta("mission_shortcut_used",true)
 				Chapter.enter(self,Campaign.level(id))
 			break
 
@@ -980,6 +989,8 @@ func on_cell_clicked(cell: Vector3i, mouse_button: int) -> void:
 		if battle.use_item(selection,str(friend.get("id","")),selected_item):
 			audio.play("obtain")
 			selection = ""
+			selected_item = ""
+			action_mode = "MOVE"
 			after_action()
 		else: notice("先選道具，再點需要回復的自己或相鄰友軍；無效操作不消耗。")
 		return
@@ -1537,7 +1548,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func battle_save_path() -> String:
-	return store.storage_path.get_base_dir().path_join("battle.json")
+	return party.path.get_base_dir().path_join("battle.json")
 
 func request_save_battle() -> void:
 	if busy or mode != "BATTLE" or battle.phase != "PLAYER":
@@ -1687,7 +1698,7 @@ func _input(event: InputEvent) -> void:
 			if presentation.stage==0:presentation.next_stage()
 			else:presentation.finish_animation()
 			get_viewport().set_input_as_handled();return
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not busy and not confirm_dialog.visible and is_instance_valid(battle_hud) and battle_hud.modal.visible and battle_hud.modal_kind=="items":
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not busy and not confirm_dialog.visible and is_instance_valid(battle_hud) and battle_hud.modal.visible and battle_hud.modal_kind in ["items","status"] and not help_dialog.visible and not file_dialog.visible:
 		battle_hud.close_modal();get_viewport().set_input_as_handled();return
 	if not event is InputEventKey or not event.pressed or event.echo or busy:return
 	if not is_instance_valid(battle_hud) or not battle_hud.visible:return

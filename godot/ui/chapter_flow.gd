@@ -92,7 +92,7 @@ static func progress_text(battle) -> String:
 	return "%s 中央寶箱：%s\n%s 全滅敵軍：剩餘 %d" % ["✓" if opened else "□",Catalog.item_name(level.get("requiredTreasure","")),"✓" if count==0 else "□",count]
 
 static func checkpoint_path(app) -> String:
-	return app.store.storage_path.get_base_dir().path_join("chapter_entry.json")
+	return app.party.path.get_base_dir().path_join("chapter_entry.json")
 
 static func checkpoint(app, stage: String) -> void:
 	var config: Dictionary = app.squad_config if stage=="SQUAD" else app.level

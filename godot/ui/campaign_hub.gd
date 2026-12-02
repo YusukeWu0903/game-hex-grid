@@ -3,6 +3,8 @@ const Campaign = preload("res://core/campaign.gd")
 const Catalog = preload("res://core/catalog.gd")
 const Mission = preload("res://core/mission_rules.gd")
 const Chrome = preload("res://ui/game_chrome.gd")
+const MapChrome = preload("res://ui/battle_chrome.gd")
+const TAVERN_INTERIOR=preload("res://assets/ui/world/tavern.webp")
 const HubPanels = preload("res://ui/hub_panels.gd")
 var command_bar: HBoxContainer
 var modal: Control
@@ -14,6 +16,7 @@ var resume_button: Button
 const Chapter = preload("res://ui/chapter_flow.gd")
 var app
 var selected = ""
+var selected_marker: Button
 var viewport: SubViewport
 var map_environment: Environment
 var sunlight: DirectionalLight3D
@@ -24,6 +27,7 @@ var markers = {}
 var info: PanelContainer
 var content: VBoxContainer
 var heading: Label
+var reset: Button
 var back: Button
 var town_mode = false
 var focus = Vector3.ZERO
@@ -80,26 +84,34 @@ func _ready() -> void:
 	var header = PanelContainer.new()
 	header.position = Vector2(30,26)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_stylebox_override("panel",Chrome.hud_surface())
+	header.add_theme_stylebox_override("panel",MapChrome.plate())
 	add_child(header)
 	heading = Label.new()
-	heading.add_theme_font_size_override("font_size",24)
+	heading.theme_type_variation="SectionHeading"
+	heading.add_theme_font_size_override("font_size",25)
 	header.add_child(heading)
 	heading.add_theme_color_override("font_color",Color("e4dece"))
 	back = Button.new()
 	back.text = "‹ 返回世界地圖"
-	back.position = Vector2(30,102)
+	back.accessibility_name="返回世界地圖"
+	MapChrome.button(back)
 	back.pressed.connect(close_town)
 	add_child(back)
-	var reset=Chrome.icon_button("reset","重置視角",reset_view,null,52)
+	back.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	back.offset_left=-208;back.offset_right=-34;back.offset_top=28;back.offset_bottom=80
+	reset=Chrome.icon_button("reset","重置視角",reset_view,null,52)
 	reset.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	reset.offset_left=-86;reset.offset_right=-34;reset.offset_top=28;reset.offset_bottom=80
+	MapChrome.button(reset)
 	add_child(reset)
 	info = PanelContainer.new()
 	info.position=Vector2(100,150)
-	info.size=Vector2(370,390)
+	info.size=Vector2(430,448)
 	add_child(info)
 	info.add_theme_stylebox_override("panel",Chrome.Art.style("sheet"))
+	info.visibility_changed.connect(func():
+		if not info.visible and is_instance_valid(selected_marker):
+			selected_marker.add_theme_stylebox_override("normal",MapChrome.plate()))
 	var scroll=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	info.add_child(scroll)
@@ -109,12 +121,12 @@ func _ready() -> void:
 	scroll.add_child(content)
 	var dock=PanelContainer.new()
 	dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	dock.offset_left=-435;dock.offset_right=435;dock.offset_top=-178;dock.offset_bottom=-18
+	dock.offset_left=-435;dock.offset_right=435;dock.offset_top=-105;dock.offset_bottom=-18
 	dock.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	add_child(dock)
 	command_bar=HBoxContainer.new()
 	command_bar.alignment=BoxContainer.ALIGNMENT_CENTER
-	command_bar.add_theme_constant_override("separation",24)
+	command_bar.add_theme_constant_override("separation",10)
 	dock.add_child(command_bar)
 	var hint=Label.new()
 	hint.text="拖曳移動 · 滾輪縮放"
@@ -123,12 +135,14 @@ func _ready() -> void:
 	hint.offset_left=30;hint.offset_top=-45;hint.offset_bottom=-15
 	hint.add_theme_font_size_override("font_size",14)
 	hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	map_hint(hint)
 	add_child(hint)
 	var esc=Label.new()
 	esc.text="Esc  選單 / 返回"
 	esc.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	esc.offset_left=-170;esc.offset_right=-20;esc.offset_top=-45;esc.offset_bottom=-15
 	esc.add_theme_font_size_override("font_size",14)
+	map_hint(esc)
 	add_child(esc)
 	modal=Control.new()
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -155,6 +169,13 @@ func _ready() -> void:
 		if not visible: modal.hide()
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE if is_visible_in_tree() else SubViewport.UPDATE_DISABLED)
 	hide()
+func map_hint(label: Label) -> void:
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size",16)
+	label.add_theme_color_override("font_color",Color("fff3dd"))
+	label.add_theme_color_override("font_outline_color",Color("28251f"))
+	label.add_theme_constant_override("outline_size",4)
+
 func text(parent, value: String, font_size: int = 17) -> Label:
 	var label = Label.new()
 	label.text = value
@@ -171,6 +192,7 @@ func action(title: String, callback: Callable, disabled: bool = false) -> Button
 	button.pressed.connect(callback)
 	content.add_child(button)
 	Chrome.bind(button,app)
+	MapChrome.button(button)
 	return button
 func clear_info(title: String) -> void:
 	for child in content.get_children():
@@ -179,8 +201,12 @@ func clear_info(title: String) -> void:
 	info.show()
 	var row=HBoxContainer.new()
 	content.add_child(row)
-	var title_label=text(row,title,23)
-	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var plaque=PanelContainer.new()
+	plaque.add_theme_stylebox_override("panel",MapChrome.plate())
+	plaque.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(plaque)
+	var title_label=text(plaque,title,23)
+	title_label.add_theme_color_override("font_color",Color("fff1d4"))
 	row.add_child(Chrome.icon_button("close","收起情報",func(): info.hide(),app,38))
 func open(owner_app) -> void:
 	app = owner_app
@@ -208,30 +234,39 @@ func refresh_markers() -> void:
 		child.queue_free()
 	markers.clear()
 	back.visible = town_mode
+	reset.text="重置視角" if town_mode else ""
+	reset.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if town_mode else HORIZONTAL_ALIGNMENT_CENTER
+	reset.add_theme_constant_override("h_separation",10)
+	reset.offset_left=-383 if town_mode else -86
+	reset.offset_right=-219 if town_mode else -34
 	heading.text = "邊境城鎮" if town_mode else "第一章　邊境行動"
 	var positions = scenery.town_places if town_mode else scenery.landmarks
 	for id in positions:
 		var button = Button.new()
-		button.custom_minimum_size=Vector2(52,52)
+		button.custom_minimum_size=Vector2(48,38)
+		button.add_theme_font_size_override("font_size",17)
 		if town_mode:
 			button.icon=load("res://assets/ui/commands/"+("party" if id=="barracks" else "cup")+".svg")
+			button.text="駐地" if id=="barracks" else "酒館"
 			button.tooltip_text="駐地 · 隊伍整備" if id=="barracks" else "酒館 · 打探情報"
 			button.pressed.connect(func():
 				if id=="barracks": open_barracks()
 				else: open_tavern())
 		elif id=="town":
-			button.text="邊境城鎮 · 進入"
+			button.text="邊境城鎮"
+			button.tooltip_text="進入城鎮"
 			button.pressed.connect(open_town)
 		else:
 			var known = discovered(id)
 			var done = app.party.campaign.get(id,{}).get("completed",false)
-			button.text = ("✓ " if done else ("⚑ " if Campaign.unlocked(id,app.party.campaign) else "◇ "))+(Campaign.nodes()[id].name if known else "未確認地點")
+			button.text = (Campaign.nodes()[id].name if known else "未確認地點")+("　已完成" if done else ("　可出擊" if Campaign.unlocked(id,app.party.campaign) else ""))
 			button.tooltip_text = "可出擊" if Campaign.unlocked(id,app.party.campaign) else "前置任務尚未完成；可在酒館打探情報"
 			button.pressed.connect(func(): select_mission(id))
 		button.accessibility_name=button.tooltip_text if town_mode else button.text
 		button.expand_icon=true
 		button.add_theme_constant_override("icon_max_width",28)
 		Chrome.bind(button,app)
+		MapChrome.button(button)
 		marker_layer.add_child(button)
 		markers[id] = button
 func redraw_map() -> void:
@@ -298,6 +333,11 @@ func close_town() -> void:
 	open(app)
 	app.context_label.text="邊境世界地圖"
 func select_mission(id: String) -> void:
+	if is_instance_valid(selected_marker):
+		selected_marker.add_theme_stylebox_override("normal",MapChrome.plate())
+	selected_marker=markers.get(id)
+	if is_instance_valid(selected_marker):
+		selected_marker.add_theme_stylebox_override("normal",MapChrome.plate("focus"))
 	place_popup(id)
 	selected=id
 	app.campaign_selected=id
@@ -311,10 +351,17 @@ func select_mission(id: String) -> void:
 	var rule=Campaign.nodes()[id]
 	var config=Campaign.level(id)
 	clear_info(rule.name)
-	text(content,"難度　"+str(rule.difficulty),15)
-	text(content,rule.brief,16)
-	text(content,Mission.description(config),15)
-	text(content,"出戰 %d 人 · 首通 %s ×%d%s" % [rule.deploy_limit,Catalog.item_name(rule.reward),rule.reward_count,"（已領取）" if app.party.campaign.get(id,{}).get("rewarded",false) else ""],15)
+	text(content,"%s難度　·　最多出戰 %d 人" % [rule.difficulty,rule.deploy_limit],17)
+	text(content,rule.brief,18)
+	content.add_child(HSeparator.new())
+	for condition in Mission.description(config).split("\n"):
+		var parts=condition.split("：",true,1)
+		if parts.size()==2:
+			var line=HBoxContainer.new();content.add_child(line)
+			var term=text(line,parts[0],18);term.theme_type_variation="SectionHeading";term.custom_minimum_size.x=52
+			var body=text(line,parts[1],17);body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		else:text(content,condition,17)
+	text(content,"首通獎勵　%s ×%d%s" % [Catalog.item_name(rule.reward),rule.reward_count,"（已領取）" if app.party.campaign.get(id,{}).get("rewarded",false) else ""],17)
 	if not Campaign.unlocked(id,app.party.campaign): text(content,"需先完成："+Campaign.nodes()[rule.previous].name,15)
 	action("重新挑戰" if app.party.campaign.get(id,{}).get("completed",false) else "進入關卡",func():
 		var launch=func(): Chapter.enter(app,config)
@@ -322,11 +369,38 @@ func select_mission(id: String) -> void:
 		else: launch.call(),not Campaign.unlocked(id,app.party.campaign) or not app.party.error.is_empty() or not app.party.pending_ending.is_empty())
 func open_tavern() -> void:
 	place_popup("tavern")
-	clear_info("酒館　｜　旅人的消息")
-	text(content,"傳聞可以幫你辨識地點；出擊仍須完成前置任務。",15)
-	for id in Catalog.data().get("town_intel",{}):
-		var report=Catalog.data().town_intel[id]
-		action(("重聽 · " if app.party.intel.has(id) else "打聽 · ")+report.name,func(): talk(id),not app.party.error.is_empty())
+	clear_info("邊境酒館")
+	location_banner(TAVERN_INTERIOR)
+	var reports: Dictionary=Catalog.data().get("town_intel",{})
+	var read_count=0
+	for id in reports:
+		if app.party.intel.has(id):read_count+=1
+	var summary=text(content,"旅人傳聞　　已記錄 %d／%d" % [read_count,reports.size()],18)
+	summary.theme_type_variation="SectionHeading"
+	for id in reports:
+		var heard=app.party.intel.has(id)
+		var report=reports[id]
+		var button=action(report.name,func():talk(id),not app.party.error.is_empty())
+		button.custom_minimum_size.y=46
+		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_font_size_override("font_size",18)
+		button.accessibility_name=report.name+("，已記錄，可以重聽" if heard else "，尚未打聽")
+		button.tooltip_text="重聽這則傳聞" if heard else "向旅人打聽"
+		# Reserve space on the right so long report titles never cover the state.
+		var normal=MapChrome.plate().duplicate()
+		normal.content_margin_right=84
+		button.add_theme_stylebox_override("normal",normal)
+		var status=Label.new()
+		status.text="重聽" if heard else "打聽"
+		status.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		status.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+		status.offset_left=-69;status.offset_right=-12
+		status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		status.add_theme_font_size_override("font_size",16)
+		status.add_theme_color_override("font_color",Color("cdc7bc") if heard else Color("ffdb90"))
+		button.add_child(status)
+
 func talk(id: String) -> void:
 	if app.busy: return
 	var report=Catalog.data().town_intel[id]
@@ -340,7 +414,7 @@ func talk(id: String) -> void:
 		refresh_markers()
 		redraw_map()
 		open_tavern()
-	app.story_overlay.play(Catalog.data().dialogues[report.section],{"seen":[],"log":[]})
+	app.story_overlay.play(Catalog.data().dialogues[report.section],{"seen":[],"log":[]},TAVERN_INTERIOR)
 
 func build_commands() -> void:
 	for child in command_bar.get_children():
@@ -349,9 +423,18 @@ func build_commands() -> void:
 		var col=VBoxContainer.new()
 		col.alignment=BoxContainer.ALIGNMENT_END
 		command_bar.add_child(col)
-		var button=Chrome.illustration_button(row[0],row[1],row[2],app) if row[0] in ["party","bag","intel"] else Chrome.icon_button(row[0],row[1],row[2],app,48)
+		var button=Button.new()
+		button.text=row[1]
+		button.tooltip_text=row[1]
+		button.icon=Chrome.Art.texture(row[0]) if row[0] in ["party","bag","intel"] else load("res://assets/ui/commands/"+row[0]+".svg")
+		button.expand_icon=true
+		button.add_theme_constant_override("icon_max_width",44 if row[0] in ["party","bag","intel"] else 28)
+		button.add_theme_constant_override("h_separation",8)
+		button.custom_minimum_size=Vector2(128 if row[0] in ["party","bag","intel"] else 104,58)
+		button.pressed.connect(row[2])
+		Chrome.bind(button,app)
+		MapChrome.button(button)
 		col.add_child(button)
-		var caption=Label.new();caption.text=row[1];caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.add_theme_font_size_override("font_size",18);var caption_paper=PanelContainer.new();caption_paper.add_theme_stylebox_override("panel",StyleBoxEmpty.new());caption.add_theme_color_override("font_color",Color("f1ede2"));caption.add_theme_color_override("font_shadow_color",Color("302d27"));caption.add_theme_constant_override("shadow_offset_y",2);caption_paper.add_child(caption);col.add_child(caption_paper)
 		if row[0]=="play":
 			resume_button=button
 			button.disabled=not app.can_resume_battle() and Chapter.entry(app).is_empty() and app.party.pending_ending.is_empty()
@@ -361,11 +444,21 @@ func resume_campaign() -> void:
 	elif app.can_resume_battle(): app.load_battle()
 func place_popup(id: String) -> void:
 	var point=markers[id].position if markers.has(id) else size*0.5
-	info.position=Vector2(clampf(point.x+80,24,size.x-400),clampf(point.y-50,120,size.y-540))
-	info.size=Vector2(370,390)
+	info.position=Vector2(clampf(point.x+80,24,size.x-455),clampf(point.y-50,108,maxf(108,size.y-555)))
+	info.size=Vector2(430,448)
+func location_banner(texture: Texture2D) -> void:
+	var scene=TextureRect.new()
+	scene.texture=texture
+	scene.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	scene.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene.custom_minimum_size.y=104
+	scene.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	content.add_child(scene)
+
 func open_barracks() -> void:
 	place_popup("barracks")
 	clear_info("駐地")
+	location_banner(preload("res://assets/ui/world/barracks.webp"))
 	text(content,"出戰前全員恢復 HP／MP。",17)
 	action("隊伍與裝備",func(): HubPanels.party(self))
 	action("查看行囊",func(): HubPanels.bag(self))

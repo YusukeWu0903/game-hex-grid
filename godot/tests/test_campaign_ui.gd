@@ -12,7 +12,7 @@ func _initialize() -> void:
 	OS.set_environment("HEX_TACTICS_DATA_DIR",OS.get_environment("HEX_TACTICS_TEST_DIR").path_join("campaign-ui-data"))
 	call_deferred("run")
 func click(title: String) -> void:
-	for child in app.sidebar.get_children():
+	for child in (app.sortie.find_children("*","Button",true,false) if is_instance_valid(app.sortie) else app.sidebar.get_children()):
 		if child is Button and child.text==title:
 			check(not child.disabled,"enabled "+title)
 			child.pressed.emit()

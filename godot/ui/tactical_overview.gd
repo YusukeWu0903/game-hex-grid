@@ -3,6 +3,7 @@ const Hex=preload("res://core/hex_rules.gd")
 const Board=preload("res://ui/hex_board.gd")
 signal cell_chosen(cell: Vector3i)
 var briefing=false
+var show_deployment=false
 func route_color(i:int)->Color:
  return Color("f2ce82") if i%2==0 else Color("98e3d0")
 var app
@@ -32,6 +33,9 @@ func _draw():
   for i in range(6):poly.append(at+Vector2(cos(deg_to_rad(60*i-30)),sin(deg_to_rad(60*i-30)))*radius*0.94)
   draw_colored_polygon(poly,Board.COLORS.get(app.board.map.terrains.get(key,"PLAIN"),Board.COLORS.PLAIN))
   points.append({"cell":c,"at":at})
+  if show_deployment and app.board.map.get("spawnPoints",{}).has(key):
+   var ally=app.board.map.spawnPoints[key]=="PLAYER"
+   draw_circle(at,clampf(radius*0.45,2,5),Color("83d8ed") if ally else Color("ec907c"))
   if app.board.objective_cells.has(key):draw_arc(at,radius*0.7,0,TAU,12,Color("eee0ac"),2)
   if app.board.map.get("chests",{}).has(key) and not app.battle.opened_chests.has(key):draw_rect(Rect2(at-Vector2(4,3),Vector2(8,6)),Color("d3ac67"))
  if briefing:

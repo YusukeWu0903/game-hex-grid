@@ -15,37 +15,6 @@ static func open(app, config: Dictionary, map_override: Dictionary = {}) -> void
 	render(app)
 static func render(app) -> void:
 	app.mode = "SQUAD"
-	app.clear_sidebar()
-	app.label("戰前出戰清單",22)
-	app.label(app.squad_config.name,18)
-	app.label(Mission.description(app.squad_config),14)
-	app.label("已選 %d／上限 %d" % [app.squad_ids.size(),Mission.limit(app.squad_config)],18)
-	preload("res://ui/preparation_panels.gd").squad_presets(app)
-	var required = Mission.required(app.squad_config)
-	var full = app.squad_ids.size() >= Mission.limit(app.squad_config)
-	for id in app.squad_config.playerIds:
-		var unit = Catalog.player(id,Vector3i.ZERO)
-		Progression.apply(unit,Progression.level_for(int(app.party.progression.get(id,0))))
-		Catalog.equip_unit(unit,app.party.loadouts.get(id,{}))
-		var box = CheckBox.new()
-		box.text = "%s Lv.%d · %s%s" % [unit.name,unit.level,Catalog.data().jobs[unit.job].name," · 必出" if required.has(id) else ""]
-		box.button_pressed = app.squad_ids.has(id)
-		var unavailable = full and not box.button_pressed
-		box.disabled = required.has(id) or unavailable
-		box.modulate = Color(0.45,0.45,0.45,1.0) if unavailable else Color.WHITE
-		box.tooltip_text = "HP %d · MP %d · 移動 %d\n物防 %d · 魔防 %d" % [unit.max_hp,unit.max_mp,unit.movement,unit.defense,unit.resistance]
-		box.toggled.connect(func(on):
-			if on:
-				if app.squad_ids.size()>=Mission.limit(app.squad_config):
-					box.set_pressed_no_signal(false)
-					app.notice("已達上限，請先取消另一名角色。")
-					return
-				app.squad_ids.append(id)
-			else: app.squad_ids.erase(id)
-			render(app))
-		app.sidebar.add_child(box)
-	app.button("確認出戰並部署",func(): app.begin_deployment(app.squad_config,app.squad_map,app.squad_ids),not Mission.selection_errors(app.squad_config,app.squad_ids).is_empty())
-	app.button("返回選單",app.show_menu)
 	app.board.map = app.store.map_by_id(app.squad_config.mapId) if app.squad_map.is_empty() else app.squad_map
 	app.board.units = []
 	app.board.reset_camera()
@@ -56,6 +25,12 @@ static func render(app) -> void:
 	app.context_label.text = app.squad_config.name
 	app.detail_label.text = "勾選本場出戰角色；必出／保護角色不可取消。裝備請先在主選單整備。"
 	app.notice("確認名單後，再安排出生位置。")
+	if not is_instance_valid(app.sortie):
+		app.sortie=preload("res://ui/sortie_screen.gd").new()
+		app.sortie.app=app
+		app.add_child(app.sortie)
+	app.shell_root.hide()
+	app.sortie.refresh()
 	app.Chapter.checkpoint(app,"SQUAD")
 static func goal_cells(level: Dictionary, map: Dictionary) -> Dictionary:
 	var result = {}

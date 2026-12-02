@@ -10,17 +10,14 @@ var last_error = ""
 var storage_path: String
 
 func _init(custom_path: String = "") -> void:
-	if not custom_path.is_empty():
-		storage_path = custom_path
-	else:
-		var env_path = OS.get_environment("HEX_TACTICS_DATA_DIR")
-		if not env_path.is_empty():
-			storage_path = env_path.path_join("library.json")
-		elif OS.has_feature("editor"):
-			storage_path = ProjectSettings.globalize_path("res://user_data/library.json")
-		else:
-			storage_path = "user://library.json"
+	storage_path = custom_path if not custom_path.is_empty() else default_directory().path_join("library.json")
 	load_library()
+
+static func default_directory() -> String:
+	var directory=OS.get_environment("HEX_TACTICS_DATA_DIR")
+	if not directory.is_empty():return directory
+	if OS.has_feature("editor"):return ProjectSettings.globalize_path("res://user_data")
+	return "user://"
 
 func default_level(map_id: String = "map_custom") -> Dictionary:
 	return {"levelId":"level_default","name":"邊境演練","mapId":map_id,

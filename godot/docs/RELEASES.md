@@ -87,3 +87,29 @@ Play_Lynn_Escort.cmd 以獨立試玩存檔直達護送關。兩條路逐格可�
 [Windows x64 試玩 ZIP](https://drive.google.com/file/d/1FUbIx48RwtUNFm02b-YPY0wpAy552bQR/view) · 72,177,604 bytes · Drive 完整回讀 SHA-256 FB1BB5241506010571D22FF1846CCC8F908087323FA31C238319C029646F3206。
 
 移動前依假設佔位計算同圖各敵軍移動後普攻威脅，格邊顯示人數，Shift 展開名稱及射程。已驗證騰出原格、阻路、地形、最短射程、MP、不同地圖和唯讀試算；匯出 PCK 的護送關實機截圖與紀錄在 D:/Codex/visualizations/2026-12-02/landing-preview/。Windows 定幀退出仍有背景音訊資源警告。DriveFS 空間錯誤後改由連接器上傳並核對。
+
+## 2026-12-02 六角戰棋 · 邊境世界地圖與酒館
+
+[西歐酒館 Windows x64 · 3ec1ff1](https://drive.google.com/file/d/14K_N1AtaAG7-cOqYQs7tCh-YNE-3IZ8z/view) · 73,479,795 bytes · SHA-256 1E10DACFD2F9861E18E568BFE6EE14F22F81986ED9B8C10121E374821EE59CEE。
+
+[世界地圖中間版 · 3d6d353](https://drive.google.com/file/d/1_k2CHA_JZ74ZAgtj24Rq-GEVKeomvjP4/view) · SHA-256 5A513FF6C78692E4D3606875D7C7D8FC5DCF899A0B057039219D3C303F5F7DE6。兩份皆已核對雲端下載檔。世界地圖據點、建築、情報標題與傳聞列改用切角名牌，酒館選單與對話共用西歐旅店畫面。匯出 PCK 32 項通過，截圖位於 D:/Codex/visualizations/2026-12-02/world-hud/。初次測試使用編輯器存檔並寫入編隊檢查點，隊伍檔與測試前備份雜湊相同。已加入隔離測試路徑檢查並重新驗證。
+
+## 2026-12-02 六角戰棋 · 道具、角色狀態與城鎮返回
+
+[Windows x64 · 5e07964](https://drive.google.com/file/d/1m1JN2l_ILJodxl4H0dah_22qr0su3yL9/view) · 73,479,787 bytes · SHA-256 2DA5832AAD826FB442752029D751ACD62813839B70A4E7EB90E4DED7F00FE8DD。
+
+[城鎮返回與道具修正中間版 · 8e21d4d](https://drive.google.com/file/d/141NFtxj8yFRkglIm3LnsSxjwfDVw5w-4/view) · 73,479,893 bytes · SHA-256 27F15084D76ED8963AA54E03D850E721C9FE212BDB0DC777156B8796D258B88C。
+
+兩份 ZIP 皆已從 Drive 下載驗證 SHA-256。最新版匯出 PCK 通過 11 項道具與角色狀態檢查、34 項世界地圖檢查，Windows 啟動測試通過。狀態頁可用 ×、右鍵或 Esc 關閉並接續所選角色行動。證據位於 D:/Codex/visualizations/2026-12-02/item-handoff/。
+
+## 2026-12-02 六角戰棋 · 邊境城鎮 Windows 試玩版
+
+[下載 HexTactics-Windows-x64-20261202-15f918e.zip](https://drive.google.com/file/d/1IYYtXg9ppPS8FOTp944ceGsf9pV_tq7e/view?usp=drivesdk) · 73,990,593 bytes · SHA-256 86F85DBCEFBA9E5B080F08E3EE43B825C81291DB3C1364C3185EB12689FD4F88。
+
+main 遊戲版本 15f918e，包含駐地插畫、系統選單、情報手札與重置視角按鈕修正。匯出 PCK 通過世界地圖 38 項、戰場道具 11 項測試，Windows EXE 啟動成功。Drive 已核對目錄、名稱、大小與下載檔 SHA-256。本次打包目錄及 ZIP 副本已清理，保留 D:/Codex/visualizations/2026-12-02/town-release/ 截圖與紀錄。
+
+## 2026-12-02 六角戰棋 · 標題選單與出戰編成
+
+[下載 HexTactics-Windows-x64-20261202-0c01a41.zip](https://drive.google.com/file/d/1SbYJZzD8HuKKMD-uhtFCeJ8FI64uoE1w/view?usp=drivesdk) · 76,448,939 bytes · SHA-256 40523184B83B1DD1412774AC376669DB170525A82ACEB1F862E3E216E50B9ACD。
+
+main 遊戲提交 0c01a41。匯出 PCK 通過標題存檔 23 項、出戰編成 43 項、戰場道具 11 項檢查。原生 Windows 執行檔啟動成功，護送捷徑抵達 campaign_lynn 的 INTRO。已驗證 Drive 目錄、名稱、大小及下載檔 SHA-256。實機截圖與測試紀錄保留於 D:/Codex/visualizations/2026-12-02/title-sortie-release/。

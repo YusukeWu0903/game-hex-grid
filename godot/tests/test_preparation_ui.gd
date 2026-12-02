@@ -109,6 +109,7 @@ func run():
  var config=app.store.levels[1].duplicate(true)
  config.requiredIds=["player_mage_01"];config.protectedIds=[];config.deployLimit=3
  MissionUI.open(app,config);await process_frame
+ await click(caption(app.sortie,"編隊預設"))
  var original=app.squad_ids.duplicate()
  choose(named("SquadPresetPicker"),"先鋒小隊");await process_frame
  check(named("ApplySquadPreset").disabled,"missing required actor blocks apply")
