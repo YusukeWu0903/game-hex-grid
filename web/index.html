@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
@@ -20,6 +20,27 @@ body {
 
 #canvas {
 	display: block;
+}
+
+/* Rotate the browsing context so the browser maps every pointer and touch
+   into Godot coordinates, including the separate contacts of a pinch. */
+#game-frame {
+	position: fixed;
+	inset: 0 auto auto 0;
+	width: 100vw;
+	height: 100vh;
+	height: 100dvh;
+	border: 0;
+	transform-origin: top left;
+}
+@media (orientation: portrait) {
+	#game-frame {
+		left: 100vw;
+		width: 100vh;
+		width: 100dvh;
+		height: 100vw;
+		transform: rotate(90deg);
+	}
 }
 
 #canvas:focus {
@@ -111,6 +132,18 @@ body {
 
 		<script src="index.js"></script>
 		<script>
+const gameUrl = new URL(location.href);
+const touchDevice = navigator.maxTouchPoints > 0 && matchMedia('(any-pointer: coarse)').matches;
+if (touchDevice && !(window.parent !== window && gameUrl.searchParams.get('hex-frame') === '1')) {
+	const frame = document.createElement('iframe');
+	frame.id = 'game-frame';
+	frame.title = '六角戰棋';
+	frame.allow = 'autoplay; fullscreen; gamepad';
+	frame.allowFullscreen = true;
+	gameUrl.searchParams.set('hex-frame', '1');
+	frame.src = gameUrl.href;
+	document.body.replaceChildren(frame);
+} else {
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40592280,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
@@ -214,6 +247,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}, displayFailureNotice);
 	}
 }());
+}
 		</script>
 	</body>
 </html>
